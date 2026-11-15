@@ -13,7 +13,39 @@
         <span id="print-hint"></span>
       </div>
       <div class="print-toolbar__actions">
+        <label class="print-toolbar__toggle">
+          <input id="print-include-title" type="checkbox" />
+          <span id="print-include-title-label">Title</span>
+        </label>
+        <label class="print-toolbar__toggle">
+          <input id="print-include-details" type="checkbox" />
+          <span id="print-include-details-label">Details</span>
+        </label>
+        <label class="print-toolbar__toggle">
+          <input id="print-page-numbers" type="checkbox" />
+          <span id="print-page-numbers-label">Page numbers</span>
+        </label>
+        <label class="print-toolbar__toggle">
+          <span id="print-orientation-label">Orientation</span>
+          <select id="print-orientation">
+            <option value="portrait" id="print-orientation-portrait">Portrait</option>
+            <option value="landscape" id="print-orientation-landscape">Landscape</option>
+          </select>
+        </label>
+        <label class="print-toolbar__toggle">
+          <span id="print-scale-label">Scale</span>
+          <select id="print-scale">
+            <option value="fit" id="print-scale-fit">Fit to 1 page</option>
+            <option value="1">100%</option>
+            <option value="0.9">90%</option>
+            <option value="0.8">80%</option>
+            <option value="0.7">70%</option>
+            <option value="0.6">60%</option>
+            <option value="0.5">50%</option>
+          </select>
+        </label>
         <button id="print-close" type="button"></button>
+        <button id="print-direct" type="button" disabled>Print</button>
         <button id="print-action" type="button" disabled></button>
       </div>
     </header>

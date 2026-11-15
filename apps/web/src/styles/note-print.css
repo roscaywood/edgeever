@@ -391,7 +391,10 @@
 }
 
 .edgeever-print-content table {
-  width: 100%;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100%;
+  table-layout: fixed;
   margin: 1.25rem 0;
   border-collapse: collapse;
   line-height: 1.45;

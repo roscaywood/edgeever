@@ -15,6 +15,19 @@ export type NotePrintLabels = {
   hint: string;
   preparing: string;
   print: string;
+  /** Label for the native print button. Optional for older callers. */
+  printDirect?: string;
+  /** Label for the "include title" toggle. */
+  includeTitle?: string;
+  /** Label for the "include details" (notebook, date, tags) toggle. */
+  includeDetails?: string;
+  /** Label for the "page numbers in footer" toggle. */
+  pageNumbers?: string;
+  orientation?: string;
+  portrait?: string;
+  landscape?: string;
+  scale?: string;
+  fitOnePage?: string;
   ready: string;
 };
 

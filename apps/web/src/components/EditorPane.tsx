@@ -6,6 +6,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import Placeholder from "@tiptap/extension-placeholder";
+import { TableColumnResizing } from "@/components/editor/table-column-resizing";
 import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
 import "katex/dist/katex.min.css";
@@ -1318,8 +1319,10 @@ const RichEditorPane = ({
         pdf: PdfAttachment,
         file: FileAttachment,
         pluginEmbed: pluginEmbedExtension,
-        table: { table: { renderWrapper: true } },
+        table: { table: { renderWrapper: true, cellMinWidth: 48 } },
       }),
+      // Drag column borders to resize (widths are saved on the note, Evernote-style).
+      TableColumnResizing,
       EdgeEverLink.configure({ openOnClick: false }),
       inlineFieldExtension,
       EdgeEverCodeBlock.configure({ lowlight: codeBlockLowlight, defaultLanguage: "plaintext" }),
@@ -3077,6 +3080,22 @@ const RichEditorPane = ({
     useMobilePlainTextEditor,
   });
 
+  // Cmd/Ctrl+P opens the print preview for the note in this pane.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "p" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      const column = editorColumnRef.current;
+      const active = document.activeElement;
+      const inThisPane = !!column && !!active && column.contains(active);
+      const noFocusTarget = !active || active === document.body;
+      if (!inThisPane && !(noFocusTarget && document.querySelectorAll("[data-edgeever-editor-column]").length <= 1)) return;
+      event.preventDefault();
+      handleExportPdf();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [handleExportPdf]);
+
   const handleCopyMemoId = useCallback(async () => {
     if (!memo || isLocalMemoId(memo.id)) {
       return;
@@ -4148,7 +4167,7 @@ const RichEditorPane = ({
 
   return (
     <div className="relative flex h-full min-w-0 bg-transparent">
-      <div ref={editorColumnRef} className="relative flex h-full min-w-0 min-h-0 flex-1 flex-col">
+      <div ref={editorColumnRef} data-edgeever-editor-column className="relative flex h-full min-w-0 min-h-0 flex-1 flex-col">
       {selectionActionBar}
       <ExternalLinkDialog
         open={externalLinkDialogOpen}

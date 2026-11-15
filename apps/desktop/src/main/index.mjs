@@ -112,6 +112,21 @@ const requestedUserDataDirectory = linuxUpdateTestMode
   : userDataDirectoryFromArguments(process.argv);
 if (requestedUserDataDirectory) app.setPath("userData", requestedUserDataDirectory);
 
+// Dev builds only: Cmd/Ctrl+Option+I toggles DevTools in any window (no View menu entry).
+if (!app.isPackaged) {
+  app.on("web-contents-created", (_event, contents) => {
+    if (process.env.EDGE_EVER_DEVTOOLS === "1" && contents.getType() === "window") {
+      contents.once("did-finish-load", () => contents.openDevTools({ mode: "detach" }));
+    }
+    contents.on("before-input-event", (inputEvent, input) => {
+      if (input.type === "keyDown" && input.code === "KeyI" && input.alt && (input.meta || input.control)) {
+        inputEvent.preventDefault();
+        contents.toggleDevTools();
+      }
+    });
+  });
+}
+
 const currentDirectory = fileURLToPath(new URL(".", import.meta.url));
 const projectRoot = join(currentDirectory, app.isPackaged ? "../../.." : "../../../..");
 /**

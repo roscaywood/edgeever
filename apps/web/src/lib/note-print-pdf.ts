@@ -4,6 +4,7 @@ import { buildMarkdownFilename } from "@/lib/note-markdown-export";
 import { addPdfOutline, collectPrintOutline } from "@/lib/note-print-outline";
 
 const A4_WIDTH = 595.28;
+const A4_HEIGHT = 841.89;
 
 const canvasToPng = (canvas: HTMLCanvasElement) => new Promise<Uint8Array>((resolve, reject) => {
   canvas.toBlob(async (blob) => {
@@ -38,13 +39,14 @@ export const renderPagedPreviewPdf = async (root: Pick<ParentNode, "querySelecto
 
   const outline = collectPrintOutline(root);
   const pdf = await PDFDocument.create();
+  const showPageNumbers = document.documentElement.dataset.pageNumbers !== "off";
   for (const [index, pageElement] of pageElements.entries()) {
     const previousShadow = pageElement.style.boxShadow;
     const pageLabel = pageElement.querySelector(".pagedjs_margin-bottom-center .pagedjs_margin-content");
     const previousLabel = pageLabel?.textContent ?? "";
     pageElement.style.boxShadow = "none";
     pageElement.classList.add("edgeever-print-pdf-capturing");
-    if (pageLabel) pageLabel.textContent = `${index + 1} / ${pageElements.length}`;
+    if (pageLabel && showPageNumbers) pageLabel.textContent = `${index + 1} / ${pageElements.length}`;
     try {
       const rect = pageElement.getBoundingClientRect();
       const canvas = await toCanvas(pageElement, {
@@ -54,8 +56,9 @@ export const renderPagedPreviewPdf = async (root: Pick<ParentNode, "querySelecto
         skipAutoScale: true,
       });
       const image = await pdf.embedPng(await canvasToPng(canvas));
-      const width = A4_WIDTH;
-      const height = rect.width > 0 ? width * (rect.height / rect.width) : 841.89;
+      const landscape = rect.width > rect.height;
+      const width = landscape ? A4_HEIGHT : A4_WIDTH;
+      const height = rect.width > 0 ? width * (rect.height / rect.width) : (landscape ? A4_WIDTH : A4_HEIGHT);
       const page = pdf.addPage([width, height]);
       page.drawImage(image, { x: 0, y: 0, width, height });
     } finally {

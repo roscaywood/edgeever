@@ -2774,10 +2774,41 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   min-width: 100%;
 }
 
-.ProseMirror table col,
-.markdown-content table col {
+/* Columns the user resized carry an inline `width:`; leave those alone. */
+.ProseMirror table col:not([style^="width"]):not([style*="; width"]),
+.markdown-content table col:not([style^="width"]):not([style*="; width"]) {
   width: var(--mobile-table-column-width) !important;
   min-width: var(--mobile-table-column-width) !important;
+}
+
+/* A table with resized columns sizes to its columns instead of stretching. */
+.ProseMirror table:has(> colgroup > col:is([style^="width"], [style*="; width"])),
+.markdown-content table:has(> colgroup > col:is([style^="width"], [style*="; width"])) {
+  min-width: 0;
+}
+
+/* Column resize handle (prosemirror-tables columnResizing). */
+/* Tables with user-resized columns: fixed layout so the saved widths apply
+   (the desktop media query otherwise switches tables to auto layout). */
+.ProseMirror table:has(> colgroup > col:is([style^="width"], [style*="; width"])),
+.markdown-content table:has(> colgroup > col:is([style^="width"], [style*="; width"])) {
+  table-layout: fixed !important;
+}
+
+.ProseMirror .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: -2px;
+  z-index: 20;
+  width: 4px;
+  background: var(--brand-green, #16a06e);
+  pointer-events: none;
+}
+
+.ProseMirror.resize-cursor,
+.ProseMirror.resize-cursor * {
+  cursor: col-resize;
 }
 
 .ProseMirror th,
@@ -2854,8 +2885,8 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
     table-layout: auto;
   }
 
-  .ProseMirror table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) col,
-  .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) col {
+  .ProseMirror table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) col:not([style^="width"]):not([style*="; width"]),
+  .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) col:not([style^="width"]):not([style*="; width"]) {
     width: auto !important;
     min-width: 0 !important;
   }

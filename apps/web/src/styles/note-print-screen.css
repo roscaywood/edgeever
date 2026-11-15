@@ -39,9 +39,14 @@ body {
   backdrop-filter: blur(12px);
 }
 
+.print-toolbar {
+  flex-wrap: wrap;
+}
+
 .print-toolbar > div:first-child {
   display: flex;
-  min-width: 0;
+  min-width: 14rem;
+  flex: 1 1 14rem;
   flex-direction: column;
 }
 
@@ -56,7 +61,7 @@ body {
 
 .print-toolbar__actions {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   gap: 0.5rem;
 }
 
@@ -77,6 +82,41 @@ body {
   border-color: #059669;
   background: #059669;
   color: white;
+}
+
+.print-toolbar__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #334155;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.print-toolbar__toggle select {
+  border: 1px solid #cbd5e1;
+  border-radius: 0.35rem;
+  background: white;
+  padding: 0.2rem 0.35rem;
+  color: #334155;
+  font: inherit;
+}
+
+.print-toolbar__actions {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.print-toolbar__toggle {
+  white-space: nowrap;
+}
+
+.print-toolbar__toggle input {
+  margin: 0;
+  accent-color: #059669;
 }
 
 .print-toolbar button:disabled {
@@ -144,5 +184,12 @@ body {
     margin: 0 !important;
     font-family: "Noto Sans SC Variable", sans-serif !important;
     box-shadow: none !important;
+  }
+
+  /* paged.js gives every page break-after: page, including the last one,
+     which makes Chromium/Electron emit a blank trailing page. */
+  .pagedjs_page:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
   }
 }
