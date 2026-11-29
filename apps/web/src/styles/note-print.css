@@ -1,3 +1,5 @@
+@import "./list-bullets.css";
+
 @page {
   size: A4;
   margin: 18mm 17mm 20mm;
@@ -429,15 +431,15 @@
 }
 
 .edgeever-print-content th {
-  background: rgb(245 245 245 / 0.75);
+  background: transparent; /* no gray table shading */
   color: #181818;
-  font-size: 0.84em;
-  font-weight: 600;
+  font-size: inherit;
+  font-weight: 400; /* no automatic bold in table headers */
   letter-spacing: -0.01em;
 }
 
 .edgeever-print-content tbody tr:nth-child(even) td {
-  background: rgb(250 250 250 / 0.5);
+  background: transparent; /* no gray table shading */
 }
 
 .edgeever-print-content th p,
@@ -494,3 +496,20 @@
 .edgeever-print-content :is(th, td) p {
   text-align: inherit;
 }
+
+/* Text highlights (see styles/highlight.css); print the light tones in color. */
+.edgeever-print-content mark {
+  background-color: #fff1a1;
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.edgeever-print-content mark[data-color="green"] { background-color: #c8f0d0; }
+.edgeever-print-content mark[data-color="blue"] { background-color: #c6e4ff; }
+.edgeever-print-content mark[data-color="pink"] { background-color: #ffd1e3; }
+.edgeever-print-content mark[data-color="purple"] { background-color: #e1d5ff; }
+.edgeever-print-content mark[data-color="orange"] { background-color: #ffdab3; }

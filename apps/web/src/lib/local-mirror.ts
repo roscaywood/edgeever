@@ -274,7 +274,7 @@ export const listLocalMemos = async (scope: string, params: LocalMemoListParams)
       if (titleCompare !== 0) return params.sort === "title-desc" ? -titleCompare : titleCompare;
       return right.updatedAt.localeCompare(left.updatedAt);
     }
-    return Number(right.isPinned) - Number(left.isPinned) || right.updatedAt.localeCompare(left.updatedAt) || right.id.localeCompare(left.id);
+    return right.updatedAt.localeCompare(left.updatedAt) || right.id.localeCompare(left.id);
   });
 
   const totalCount = memos.length;

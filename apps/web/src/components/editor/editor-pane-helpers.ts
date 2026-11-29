@@ -11,7 +11,12 @@ import { getAttachmentLinkFromEventTarget } from "./attachment-resource-menu";
 import type { NoteLinkHintPosition } from "./EditorPaneChrome";
 
 export { SUPPORTED_IMAGE_MIME_TYPES as SUPPORTED_PASTE_IMAGE_TYPES } from "@edgeever/shared";
-export const MOBILE_EDITOR_QUERY = "(max-width: 639px)";
+/**
+ * Phone-style editing (read view + Edit button + plain-text editor) is for
+ * small touch screens only. A narrow window on a computer (e.g. a separate
+ * note window) keeps the normal rich editor: click anywhere to edit there.
+ */
+export const MOBILE_EDITOR_QUERY = "(max-width: 639px) and (pointer: coarse)";
 export const MOBILE_DRAFT_PERSIST_DELAY_MS = 800;
 
 export const createLocalEditSession = (memo: MemoDetail): MemoEditSession => ({
@@ -158,15 +163,65 @@ export const setMobilePlainTextElementValue = (element: MobilePlainTextElement |
   }
 };
 
-export const focusMobilePlainTextElement = (element: MobilePlainTextElement | null) => {
+/**
+ * Where a tap on the rendered note lands in its Markdown source. Uses the text
+ * just before the tap (or, at a block start, just after it) as an anchor and
+ * picks the match nearest the tap's relative position in the note, trying
+ * shorter anchors when Markdown syntax splits the text. Falls back to the
+ * relative position.
+ */
+export const estimateMarkdownOffset = (
+  markdown: string,
+  { before, after, ratio }: { before: string; after: string; ratio: number },
+) => {
+  const expected = Math.round(Math.min(Math.max(ratio, 0), 1) * markdown.length);
+  const nearest = (needle: string, shift: number) => {
+    let best: number | null = null;
+    for (let index = markdown.indexOf(needle); index >= 0; index = markdown.indexOf(needle, index + 1)) {
+      const offset = index + shift;
+      if (best === null || Math.abs(offset - expected) < Math.abs(best - expected)) best = offset;
+    }
+    return best;
+  };
+  for (const length of [32, 16, 8, 4]) {
+    const tail = before.slice(-length);
+    if (tail.trim().length >= Math.min(3, before.trim().length) && tail.trim()) {
+      const offset = nearest(tail, tail.length);
+      if (offset !== null) return offset;
+    }
+    const head = after.slice(0, length);
+    if (!before.trim() && head.trim()) {
+      const offset = nearest(head, 0);
+      if (offset !== null) return offset;
+    }
+  }
+  return expected;
+};
+
+/**
+ * A tap on ordinary note text (not a link, button, media, checkbox or other
+ * embedded widget). In read view the editor root itself is non-editable, so
+ * only non-editable elements inside it count as widgets.
+ */
+export const isPlainNoteTextTap = (target: Element) => {
+  const root = target.closest(".ProseMirror");
+  if (!root) return false;
+  if (target.closest("a, button, input, label, img, video, audio, summary, [data-edgeever-resource-toolbar]")) return false;
+  const nonEditable = target.closest("[contenteditable='false']");
+  return !nonEditable || nonEditable === root || !root.contains(nonEditable);
+};
+
+export const focusMobilePlainTextElement = (element: MobilePlainTextElement | null, offset?: number) => {
   if (!element) {
     return;
   }
 
-  element.focus({ preventScroll: true });
+  // With a target offset, let the browser scroll the caret into view.
+  element.focus({ preventScroll: offset === undefined });
 
   if ("setSelectionRange" in element) {
-    element.setSelectionRange(element.value.length, element.value.length);
+    const position = offset === undefined ? element.value.length : Math.min(Math.max(offset, 0), element.value.length);
+    element.setSelectionRange(position, position);
     return;
   }
 

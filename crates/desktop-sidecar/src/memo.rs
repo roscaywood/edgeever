@@ -440,7 +440,8 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
             "COALESCE(m.title, m.excerpt) COLLATE NOCASE DESC, m.updated_at DESC, m.id DESC"
         }
         _ if trash => "m.deleted_at DESC, m.id DESC",
-        _ => "m.is_pinned DESC, m.updated_at DESC, m.id DESC",
+        // Starred notes are not floated to the top; lists follow the chosen order.
+        _ => "m.updated_at DESC, m.id DESC",
     };
     let limit = params
         .get("limit")

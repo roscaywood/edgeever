@@ -111,13 +111,8 @@ const sortMemoSummariesForList = (memos: MemoSummary[], queryKey: readonly unkno
     return sorted.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || right.id.localeCompare(left.id));
   }
 
-  return sorted.sort((left, right) => {
-    if (left.isPinned !== right.isPinned) {
-      return left.isPinned ? -1 : 1;
-    }
-
-    return Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || right.id.localeCompare(left.id);
-  });
+  // Starred notes are not floated to the top; lists follow the chosen order.
+  return sorted.sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || right.id.localeCompare(left.id));
 };
 
 const deduplicateMemoSummaries = (memos: MemoSummary[]) => {

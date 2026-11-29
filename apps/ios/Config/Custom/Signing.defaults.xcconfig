@@ -1,0 +1,3 @@
+// Overridden by Signing.local.xcconfig (your own values, not committed).
+EDGEEVER_CUSTOM_TEAM_ID =
+EDGEEVER_CUSTOM_BUNDLE_ID = local.edgeever.custom

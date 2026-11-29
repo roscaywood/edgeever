@@ -1,4 +1,5 @@
 import "katex/dist/katex.min.css";
+import { resolveStandaloneMobileEditorCaret, takeStandaloneMobileEditorCaret } from "@/lib/mobile-editor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -712,9 +713,35 @@ export const MobileStandaloneTiptapEditor = ({
         return;
       }
 
+      // Open where the user tapped in the read view, if they tapped the text.
+      const caret = takeStandaloneMobileEditorCaret(memoId);
+      const target = caret
+        ? resolveStandaloneMobileEditorCaret(
+            caret,
+            editor.state.doc.content.size,
+            (pos) => {
+              const $pos = editor.state.doc.resolve(pos);
+              return $pos.parent.isTextblock ? $pos.parent.textBetween(0, $pos.parentOffset, "\n", " ") : null;
+            },
+            (text) => {
+              let found: number | null = null;
+              editor.state.doc.descendants((node, pos) => {
+                if (found !== null || !node.isTextblock) return found === null;
+                const index = node.textContent.indexOf(text);
+                if (index >= 0) found = pos + 1 + index + text.length;
+                return false;
+              });
+              return found;
+            },
+          )
+        : null;
+      if (target !== null) {
+        editor.chain().setTextSelection(target).focus(undefined, { scrollIntoView: true }).run();
+        return;
+      }
       editor.commands.focus("end");
     }, MOBILE_EDITOR_INITIAL_FOCUS_DELAY_MS);
-  }, [editor]);
+  }, [editor, memoId]);
 
   useEffect(() => {
     let cancelled = false;

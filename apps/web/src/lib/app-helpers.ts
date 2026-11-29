@@ -839,7 +839,7 @@ export const getNotebookSortComparator = (sortMode: NotebookSortMode): NotebookN
   return compareNotebookNameAsc;
 };
 
-export const sortMemos = (memos: MemoSummary[], sortMode: MemoSortMode, prioritizePinned = true) =>
+export const sortMemos = (memos: MemoSummary[], sortMode: MemoSortMode, prioritizePinned = false) =>
   [...memos].sort((first, second) => {
     if (prioritizePinned && first.isPinned !== second.isPinned) {
       return first.isPinned ? -1 : 1;

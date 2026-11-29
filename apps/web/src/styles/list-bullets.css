@@ -1,0 +1,117 @@
+/*
+ * Evernote-style bullets: small markers that cycle by nesting level
+ * (1 solid disc, 2 hollow circle, 3 solid square, then repeat), vertically
+ * centred on the first line. Shared by the editor, read-only views, print and
+ * HTML export. Task lists and ordered lists keep their own markers.
+ */
+:is(.ProseMirror, .markdown-content, .edgeever-print-content, .edgeever-html-content) ul:not([data-type="taskList"]) {
+  list-style: none;
+}
+
+:is(.ProseMirror, .markdown-content, .edgeever-print-content, .edgeever-html-content) ul:not([data-type="taskList"]) > li {
+  position: relative;
+}
+
+:is(.ProseMirror, .markdown-content, .edgeever-print-content, .edgeever-html-content) ul:not([data-type="taskList"]) > li::before {
+  content: "";
+  position: absolute;
+  left: -0.95em;
+  top: 0.5lh;
+  width: 0.34em;
+  height: 0.34em;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transform: translateY(-50%);
+  pointer-events: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Level 2, 5, … : hollow circle */
+:is(.ProseMirror, .markdown-content, .edgeever-print-content, .edgeever-html-content) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) > li::before {
+  background-color: transparent;
+  border: 0.09em solid currentColor;
+  box-sizing: border-box;
+}
+
+/* Level 3, 6, … : solid square */
+:is(.ProseMirror, .markdown-content, .edgeever-print-content, .edgeever-html-content) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) > li::before {
+  border: 0;
+  border-radius: 0;
+  background-color: currentColor;
+  width: 0.3em;
+  height: 0.3em;
+}
+
+/* Level 4 repeats the disc. */
+:is(.ProseMirror, .markdown-content, .edgeever-print-content, .edgeever-html-content) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) > li::before {
+  border-radius: 9999px;
+  width: 0.34em;
+  height: 0.34em;
+}
+
+/* Level 5 repeats the hollow circle. */
+:is(.ProseMirror, .markdown-content, .edgeever-print-content, .edgeever-html-content) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) > li::before {
+  background-color: transparent;
+  border: 0.09em solid currentColor;
+}
+
+/* Level 6 repeats the square. */
+:is(.ProseMirror, .markdown-content, .edgeever-print-content, .edgeever-html-content) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) > li::before {
+  border: 0;
+  border-radius: 0;
+  background-color: currentColor;
+  width: 0.3em;
+  height: 0.3em;
+}
+
+/* List-item drag grip (see components/editor/list-item-reorder.ts). */
+.edgeever-list-drag-handle {
+  position: fixed;
+  /* Above editor overlays; a 20x24 hit area. */
+  z-index: 60;
+  display: flex;
+  width: 20px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: rgb(var(--slate-400-rgb, 148 163 184));
+  cursor: grab;
+  user-select: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.edgeever-list-drag-handle[hidden] {
+  display: none;
+}
+
+.edgeever-list-drag-handle:hover {
+  background-color: rgb(var(--slate-100-rgb, 241 245 249));
+  color: rgb(var(--slate-700-rgb, 51 65 85));
+}
+
+.edgeever-list-drag-handle.is-dragging,
+.edgeever-list-drag-handle:active {
+  cursor: grabbing;
+}
+
+@media print {
+  .edgeever-list-drag-handle {
+    display: none !important;
+  }
+}
+
+/* Where a dragged list item will land. */
+.edgeever-list-drop-indicator {
+  position: fixed;
+  z-index: 41;
+  height: 2px;
+  border-radius: 1px;
+  background: #16a06e;
+  pointer-events: none;
+}
+
+.edgeever-list-drop-indicator[hidden] {
+  display: none;
+}

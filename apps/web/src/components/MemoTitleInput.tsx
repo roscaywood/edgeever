@@ -1,4 +1,5 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from "react";
+import { GRAMMARLY_OPT_OUT_ATTRIBUTES } from "@/lib/grammarly-opt-out";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -45,6 +46,7 @@ export const MemoTitleInput = forwardRef<HTMLInputElement, MemoTitleInputProps>(
       <Tooltip>
         <TooltipTrigger asChild>
           <input
+            {...GRAMMARLY_OPT_OUT_ATTRIBUTES}
             {...props}
             ref={inputRef}
             aria-label={ariaLabel ?? placeholder}

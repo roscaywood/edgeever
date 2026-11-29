@@ -201,7 +201,7 @@ export default defineConfig({
               request.mode === "navigate" &&
               // Share HTML includes the note. Leave it out of the shared navigation cache.
               !/^\/(?:share|s)\//.test(url.pathname) &&
-              !["/mobile-edit.html", "/note-print.html", "/tiptap-ime-test.html"].includes(url.pathname),
+              !["/note-print.html", "/tiptap-ime-test.html"].includes(url.pathname),
             handler: "NetworkFirst",
             options: {
               cacheName: "edgeever-app-shell",
@@ -255,6 +255,20 @@ export default defineConfig({
               expiration: {
                 maxEntries: 4,
                 maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
+            // Fingerprinted JS/CSS never change, so keep every chunk once loaded:
+            // a cold start (and the phone editor) then works offline.
+            urlPattern: ({ url }) => url.origin === self.location.origin && /^\/assets\/.+\.(?:js|css)$/.test(url.pathname),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "edgeever-app-assets",
+              cacheableResponse: { statuses: [200] },
+              expiration: {
+                maxEntries: 600,
+                maxAgeSeconds: 60 * 60 * 24 * 60,
               },
             },
           },

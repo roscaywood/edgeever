@@ -13,7 +13,11 @@ export const useMemoLinkNavigation = ({
   repository: Pick<EdgeEverRepository, "getMemo">;
   navigationScope: string;
   onOpen: (memo: MemoDetail) => void;
-  onError: () => void;
+  /**
+   * Called when the note cannot be opened. `missing` is true only when it is
+   * known to be gone (deleted, or not found), not for network or other errors.
+   */
+  onError: (memoId: string, reason: { missing: boolean }) => void;
 }) => {
   const requestIdRef = useRef(0);
   const latestRef = useRef({ repository, navigationScope, onOpen, onError });
@@ -34,12 +38,13 @@ export const useMemoLinkNavigation = ({
       const { memo } = await origin.repository.getMemo(memoId);
       if (!isCurrent()) return;
       if (memo.isDeleted) {
-        latestRef.current.onError();
+        latestRef.current.onError(memoId, { missing: true });
         return;
       }
       latestRef.current.onOpen(memo);
-    } catch {
-      if (isCurrent()) latestRef.current.onError();
+    } catch (error) {
+      const status = typeof error === "object" && error !== null && "status" in error ? Number(error.status) : undefined;
+      if (isCurrent()) latestRef.current.onError(memoId, { missing: status === 404 || status === 410 });
     }
   }, []);
 };

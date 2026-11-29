@@ -1,0 +1,6 @@
+// Copy to Signing.local.xcconfig and fill in.
+// Team ID: Xcode → Settings → Accounts → your Apple ID → team (10 characters),
+// or the "Team ID" shown by `bash Scripts/build-custom-device.sh --teams`.
+EDGEEVER_CUSTOM_TEAM_ID = ABCDE12345
+// Any reverse-DNS ID that is unique to you, e.g. your name + ".edgeever".
+EDGEEVER_CUSTOM_BUNDLE_ID = com.yourname.edgeever

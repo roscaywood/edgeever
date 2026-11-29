@@ -1,0 +1,57 @@
+# Personal "EdgeEver Custom" iPhone build, installed next to the App Store app.
+#
+# Layers on project.yml (unchanged) and only overrides identity and signing:
+# its own bundle ID, display name, URL scheme and Apple team, without the share
+# extension / App Group (those need a paid Apple Developer account and their own
+# registered IDs). Generates EdgeEverCustom.xcodeproj; the official
+# EdgeEver.xcodeproj is left alone.
+#
+#   bash Scripts/build-custom-device.sh        # generate, build, install on the iPhone
+#
+# Set your team ID and bundle ID in Config/Custom/Signing.local.xcconfig (not
+# committed; see Config/Custom/Signing.example.xcconfig).
+include:
+  - path: project.yml
+name: EdgeEverCustom
+configFiles:
+  Debug: Config/Custom/Debug.xcconfig
+  Release: Config/Custom/Release.xcconfig
+settings:
+  base:
+    DEVELOPMENT_TEAM: $(EDGEEVER_CUSTOM_TEAM_ID)
+    CODE_SIGN_STYLE: Automatic
+targets:
+  EdgeEver:
+    dependencies:
+      - package: GRDB
+        product: GRDB
+      - package: Pow
+        product: Pow
+      - package: ZIPFoundation
+        product: ZIPFoundation
+    embed: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(EDGEEVER_CUSTOM_BUNDLE_ID)
+        INFOPLIST_FILE: Config/Custom/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Custom/EdgeEver.entitlements
+        DEVELOPMENT_TEAM: $(EDGEEVER_CUSTOM_TEAM_ID)
+    info:
+      path: Config/Custom/Info.plist
+      properties:
+        CFBundleDisplayName: EdgeEver Custom
+        CFBundleName: EdgeEver Custom
+        CFBundleURLTypes:
+          - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
+            CFBundleURLSchemes:
+              - edgeever-custom
+    entitlements:
+      path: Config/Custom/EdgeEver.entitlements
+      properties:
+        com.apple.security.application-groups: []
+  EdgeEverTests:
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(EDGEEVER_CUSTOM_BUNDLE_ID).tests
+        DEVELOPMENT_TEAM: $(EDGEEVER_CUSTOM_TEAM_ID)
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/EdgeEver.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/EdgeEver"

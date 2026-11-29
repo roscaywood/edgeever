@@ -11,6 +11,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
+import { GRAMMARLY_OPT_OUT_ATTRIBUTES } from "@/lib/grammarly-opt-out";
 import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
@@ -48,6 +49,7 @@ import {
   Pencil,
   Copy,
   CopyPlus,
+  Link2,
 } from "lucide-react";
 import { WeChatIcon } from "./WeChatIcon";
 import { Button } from "@/components/ui/button";
@@ -83,6 +85,7 @@ import { contentEnterMotion, paneEnterMotion } from "@/lib/motion";
 import { api } from "@/lib/api";
 import { isLocalMemoId } from "@/lib/local-mirror";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { copyNoteLinkToClipboard } from "@/lib/note-link-clipboard";
 import {
   getMemoFilterOptions,
   getMemoSortOptions,
@@ -374,6 +377,7 @@ export const MemoListPane = ({
   onSortModeChange,
   onLoadMoreMemos,
   onOpenMemo,
+  onOpenMemoInNewWindow,
   onPrefetchMemo,
   onDeleteMemo,
   onRestoreMemo,
@@ -452,6 +456,8 @@ export const MemoListPane = ({
   onSortModeChange: (sortMode: MemoSortMode) => void;
   onLoadMoreMemos: () => void;
   onOpenMemo: (memoId: string) => void;
+  /** Desktop note windows; double-clicking a card opens the note there. */
+  onOpenMemoInNewWindow?: (memoId: string) => void | Promise<void>;
   onPrefetchMemo?: (memoId: string) => void;
   onDeleteMemo: (memoId: string) => void;
   onRestoreMemo: (memoId: string) => void;
@@ -515,6 +521,7 @@ export const MemoListPane = ({
   const [lastSelectedMemoId, setLastSelectedMemoId] = useState<string | null>(null);
   const [moveTargetNotebookId, setMoveTargetNotebookId] = useState("");
   const [memoIdCopyNotice, setMemoIdCopyNotice] = useState<{ status: "copied" | "error"; id: string } | null>(null);
+  const [noteLinkCopyNotice, setNoteLinkCopyNotice] = useState<"copied" | "error" | null>(null);
   const [wechatCopyNotice, setWechatCopyNotice] = useState<"copied" | "error" | null>(null);
   const [wechatCopyPending, setWechatCopyPending] = useState(false);
   const wechatCopyPendingRef = useRef(false);
@@ -660,6 +667,15 @@ export const MemoListPane = ({
     const copied = await copyTextToClipboard(memo.id);
     setMemoIdCopyNotice({ status: copied ? "copied" : "error", id: memo.id });
     window.setTimeout(() => setMemoIdCopyNotice(null), copied ? 2200 : 3000);
+  };
+
+  const handleCopyContextNoteLink = async () => {
+    const memo = memoContextMenu?.memo;
+    if (!memo || isLocalMemoId(memo.id)) return;
+    setMemoContextMenu(null);
+    const copied = await copyNoteLinkToClipboard(memo, t("common.untitledMemo"));
+    setNoteLinkCopyNotice(copied ? "copied" : "error");
+    window.setTimeout(() => setNoteLinkCopyNotice(null), copied ? 2200 : 3000);
   };
 
   const handleCopyContextMemoToWeChat = async () => {
@@ -1118,6 +1134,7 @@ export const MemoListPane = ({
                 }}
                 className="min-w-0 flex-1 bg-transparent text-slate-900 outline-none placeholder:text-slate-400"
                 placeholder={t("memoList.searchPlaceholder")}
+                {...GRAMMARLY_OPT_OUT_ATTRIBUTES}
               />
               {search && (
                 <button
@@ -1239,6 +1256,7 @@ export const MemoListPane = ({
               }}
               className="min-w-0 flex-1 bg-transparent text-slate-900 outline-none placeholder:text-slate-400"
               placeholder={t("memoList.searchPlaceholder")}
+                {...GRAMMARLY_OPT_OUT_ATTRIBUTES}
             />
             {search && (
               <button
@@ -1490,6 +1508,7 @@ export const MemoListPane = ({
                       sortMode={view === "trash" ? "updated-desc" : sortMode}
                       multiSelectKeyDown={multiSelectKeyDown}
                       onOpen={() => onOpenMemo(memo.id)}
+                      onOpenInNewWindow={onOpenMemoInNewWindow ? () => void onOpenMemoInNewWindow(memo.id) : undefined}
                       onPrefetch={onPrefetchMemo ? () => onPrefetchMemo(memo.id) : undefined}
                       onRestore={() => onRestoreMemo(memo.id)}
                       onDelete={() => onDeleteMemo(memo.id)}
@@ -1576,6 +1595,16 @@ export const MemoListPane = ({
                 <Copy className="h-4 w-4 text-slate-500" />
                 {t(isLocalMemoId(memoContextMenu.memo.id) ? "editor.copyNoteIdAfterSync" : "editor.copyNoteId")}
               </DropdownMenuItem>
+              {view !== "trash" && (
+                <DropdownMenuItem
+                  className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+                  disabled={isLocalMemoId(memoContextMenu.memo.id)}
+                  onClick={() => void handleCopyContextNoteLink()}
+                >
+                  <Link2 className="h-4 w-4 text-slate-500" />
+                  {t(isLocalMemoId(memoContextMenu.memo.id) ? "sidebarShortcuts.copyNoteLinkAfterSync" : "sidebarShortcuts.copyNoteLink")}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator className="my-1 h-px bg-slate-100" />
               {view === "trash" ? (
                 <>
@@ -1721,6 +1750,12 @@ export const MemoListPane = ({
         </div>,
         document.body
       ) : null}
+
+      {noteLinkCopyNotice && (
+        <ClipboardCopyNotice status={noteLinkCopyNotice}>
+          {t(noteLinkCopyNotice === "copied" ? "sidebarShortcuts.noteLinkCopied" : "sidebarShortcuts.noteLinkCopyFailed")}
+        </ClipboardCopyNotice>
+      )}
 
       {memoIdCopyNotice && (
         <ClipboardCopyNotice status={memoIdCopyNotice.status}>

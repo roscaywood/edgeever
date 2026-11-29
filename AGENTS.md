@@ -83,3 +83,91 @@ Related Issue: #<issue-number>
 
 - **品牌色**：复用现有的 UI 黑灰配色，Logo 图形色 `#07130B`。
 - 修改 Logo 后执行 `bun run prepare:brand:icons` 同步各平台资源。
+
+## Codebase Map / 代码库速览
+
+Quick orientation so agents don't need to re-survey the repo. Verify paths before relying on them; the rules above take precedence.
+
+- **Code map first:** for codebase questions, query `graphify-out/` (`GRAPH_REPORT.md`, `graphify explain "X"`, `graphify path "A" "B"`) before broad grep/reads. Refresh after code changes with `graphify update .` (local, no LLM). It is git-ignored.
+
+### What it is
+EdgeEver: an Evernote-style notes app. One TypeScript business codebase serves the web/PWA client, an Electron desktop shell (macOS/Windows/Linux), an Expo Android client and a native SwiftUI iOS client. The backend runs on Cloudflare Workers (D1 + R2) or self-hosted via Docker/Bun.
+
+### Stack (as of v2.27.x)
+- Bun 1.3+ (`packageManager: bun@1.3.14`; workspaces `apps/*`, `packages/*`). Node 22+ is used by a few scripts (`verify:note-print`); CI also uses Node 24.
+- TypeScript 6, React 19, Vite 8, Tailwind 4, shadcn/ui (Radix) in `apps/web/src/components/ui`, TanStack Query, Dexie (IndexedDB), TipTap 3.31 (ProseMirror) editor, i18next.
+- API: Hono on Cloudflare Workers (`wrangler.toml`), D1 SQL migrations in `migrations/`.
+- Desktop: Electron 44 + electron-builder (`apps/desktop/electron-builder.yml`), Rust sidecar in `crates/desktop-sidecar`.
+- Lint: oxlint (`--deny-warnings`). Tests: `bun test` (`*.test.mjs` next to sources; `linkedom` for DOM), Playwright E2E in `tests/e2e`.
+
+### Layout
+- `apps/web/src` — main client. `components/WorkspaceApp.tsx` (workspace shell/state, ~4k lines), `NotebookPane.tsx` (left sidebar), `MemoListPane.tsx` (note list + context menu), `EditorPane.tsx` (editor, ~5k lines), `components/editor/*` (TipTap extensions, pickers, helpers), `lib/*` (repository, sync, export, prefs), `hooks/*`.
+- `apps/desktop/src/main` — Electron main process (IPC, backups, ACP agents, clipboard, updates). Renderer is the web app (`dev:web` on 127.0.0.1:5173).
+- `apps/api/src` — HTTP routes and services (`*-routes.ts`, `*-service.ts`).
+- `apps/mobile` (Expo/Android), `apps/ios` (SwiftUI), `apps/extension` (web clipper), `apps/site` (marketing site).
+- `packages/shared/src` — shared schemas (`schemas.ts`, zod), content types, i18n catalogs (`i18n/*.ts`, 9 locales), note-link helpers (`note-links.ts`), editor link extension (`editor-link.ts`), desktop RPC types.
+- `packages/client` (API client), `packages/plugin-api`, `scripts/` (dev, release, deploy tooling), `docs/` (bilingual docs), `migrations/`.
+
+### Commands
+- Dev: `bun run dev` (local web + API + local D1), `bun run dev:web` (front end only), `bun run dev:desktop` (Vite + Electron), `EDGE_EVER_INSTANCE=<name> bun run dev:remote`.
+- Checks: `bun run typecheck`, `bun run typecheck:mobile`, `bun run lint`, `bun run build:web`, `bun run test:bulk` (unit, skips E2E), `bun run test` (bulk + integration).
+- Desktop package/DMG: `bun run build:desktop` (icons → `build:web` → Rust sidecar → `electron-builder` dist). Requires Rust/cargo; signing/notarization is configured outside the repo. Do not touch `/Applications` unless asked.
+- Cloudflare deploy: follow `docs/agent-deploy-cloudflare.md` (`bun run deploy:doctor`, `bun run deploy`). Release flow: `docs/release.md`.
+
+### Data, storage and sync
+- Server truth: D1 tables (notebooks, memos, memo_contents, resources, revisions, audit) behind `apps/api`.
+- Client: `apps/web/src/lib/repository.ts` is the single data API used by UI (`createRepository(localDataScope)`; scope = origin + user id). It reads/writes a Dexie mirror (`lib/local-db.ts`, `lib/local-mirror.ts`) and queues mutations (`lib/sync-queue.ts`; desktop: `lib/desktop-sync.ts`). Offline-created ids start with a local prefix (`isLocalMemoId`) and are remapped on first sync (`MEMO_ID_REMAPPED_EVENT` / `NOTEBOOK_ID_REMAPPED_EVENT` in `lib/sync-events.ts`).
+- UI preferences live in `localStorage` (helpers in `lib/app-helpers.ts`, `hooks/useWorkspacePreferences.ts`) and are not synced. There is no synced per-user preference store; adding one needs a migration + API + sync-queue work (high risk per the rules above).
+
+### Editor
+- TipTap editor assembled in `EditorPane.tsx` (extensions list near `EdgeEverLink.configure`). Note body is TipTap JSON (`TiptapDoc`); Markdown source mode exists (`useEditorMarkdownMode.ts`).
+- Slash menu: `components/editor/SlashCommandMenu.tsx`. Toolbar: `components/EditorToolbar.tsx`. Editor keyboard shortcuts: `lib/editor-shortcuts.ts`; app-level configurable shortcuts: `ShortcutSettings` in `lib/app-helpers.ts`.
+- Print/PDF export: `lib/note-print.ts` (serializes the doc and posts it to `note-print.html`), `src/note-print.ts` (print page), `lib/note-print-pdf.ts`, `lib/note-print-appearance.ts`, `styles/note-print.css`. Resizable table columns: `components/editor/table-column-resizing.ts`.
+
+### Note-to-note links
+- Format: a normal link mark with `href="#memo=<id>"` and class `edgeever-note-link` (`createMemoLinkHref` / `parseMemoLinkHref` in `packages/shared/src/note-links.ts`). Survives save/sync as plain TipTap JSON; print CSS styles `a[href^="#memo="]`.
+- Insert: toolbar link button / slash “note link” → `components/editor/EditorNoteLinkPicker.tsx`; inline pickers on `@` and `[[` → `components/editor/NoteLinkSuggestion.tsx`.
+- Open: editor click handlers call `onOpenMemo` → `hooks/useMemoLinkNavigation.ts` (resolves via repository; deleted/missing targets show an error dialog).
+- Copy note link: `lib/note-link-clipboard.ts` (rich HTML + Markdown fallback), offered in the note list context menu and the editor “More” menu.
+
+### Text highlight
+- Mark `highlight` from `@tiptap/extension-highlight`, wrapped as `EdgeEverHighlight` in `packages/shared/src/highlight.ts` and registered in `document-extensions.ts` (so editor, Markdown codec, share page and print all know it). `attrs.color` is a preset name (`yellow` default, `green`, `blue`, `pink`, `purple`, `orange`) or a validated custom CSS color; presets render as `<mark data-color>` and get theme colors from `apps/web/src/styles/highlight.css` (dark mode uses translucent tones); print/HTML export colors live in `note-print.css` / `note-html-export.css`.
+- Markdown: yellow ⇄ `==text==`, other colors ⇄ `<mark data-color="green">text</mark>`, parsed by the mark's own tokenizer (works without a DOM, e.g. in the Worker). Evernote ENEX `--en-highlight` spans are mapped in `note-import/html.ts`.
+- Toolbar split button: `components/editor/EditorHighlightControl.tsx` (last color in `localStorage`). The stock Mod-Shift-H shortcut is disabled on purpose. `highlight` is intentionally not in `NATIVE_EDITOR_MARK_TYPES`; native mobile editors keep it via the unsupported-mark fallback.
+
+### Note header, lists and tables
+- Note title is edited inline at the top of the note body (`data-note-inline-title` block in `EditorPane.tsx`, `MemoTitleInput`; Enter jumps into the body). The top bar shows a breadcrumb trail in the leading slot (`components/editor/NoteBreadcrumbs.tsx`: notebook ancestors > note; notebook segments open the notebook via `onOpenNotebook`). It uses container queries to drop ancestors, then the note name, when the bar is narrow.
+- Bullets: `apps/web/src/styles/list-bullets.css` draws small markers per nesting level (disc, hollow circle, square, repeat) for editor, read-only, print and HTML export (imported by `globals.css`, `note-print.css`, `note-html-export.css`).
+- List reordering: `components/editor/list-item-reorder.ts` — hover grip (4 dots) to drag a list/task item with its children, and Mod-Shift-ArrowUp/Down to move the current item. Dragover/drop are handled with document-level capture listeners during a grip drag (so the gutter outside `view.dom` counts and ProseMirror's generic drop, which cannot place a list item mid-line, never runs). Placement is by pointer height only (`pickListDropTarget`): nearest item line, top half = before, bottom half = after at that level, bottom half of a line with sub-items = first sub-item; the green line is drawn there (`moveListItemTo` applies it); the grip must never be hidden while pressed or dragging (Chrome cancels the drag if its source disappears). Hover is tracked on the whole document: the grip stays while the pointer is in the item's first-line row widened left over the bullet/gap/grip (`isInListItemHoverRow`, `LIST_GRIP_OFFSET_PX`), hides after 300 ms otherwise; grip hit area 20x24.
+- Tables: header and body cells use body text size, header not bold, no gray fills (no header shading, zebra stripes or row hover) in the default look, print and HTML export; named color palettes/themes keep their colored headers. `components/editor/table-hover-insert.ts` shows "+" on row/column borders (adds row below / column right).
+
+### Note list, note windows and phone layout
+- Note order follows the chosen sort only; starred (`isPinned`) notes are not floated to the top. Kept consistent in the server query + keyset cursor (`apps/api/src/memo-list-service.ts`), the desktop sidecar (`crates/desktop-sidecar/src/memo.rs`), `lib/local-mirror.ts`, `lib/memo-list-cache.ts` and `sortMemos` (`app-helpers.ts`, `prioritizePinned` now defaults to false). The server part needs a deploy to apply on web/phone.
+- Desktop: double-clicking a note card opens it in its own window (`MemoCard` `onOpenInNewWindow` → `handleOpenMemoInNewWindow` in `WorkspaceApp`).
+- Phone web: tapping note text in the read view starts editing at the tapped spot (`isPlainNoteTextTap`; links/buttons/media/checkboxes excluded). With the standalone phone editor page (`mobile-edit.html`, `onRequestMobileNativeEdit`) the tap position is handed over via `writeStandaloneMobileEditorCaret`/`takeStandaloneMobileEditorCaret` in `lib/mobile-editor.ts`; the in-pane plain-text editor uses `estimateMarkdownOffset`.
+- Phone-style editing (read view + Edit button + plain-text editor) only applies to small touch screens: `MOBILE_EDITOR_QUERY` = `(max-width: 639px) and (pointer: coarse)` in `editor/editor-pane-helpers.ts`. Narrow desktop windows edit directly.
+- Known upstream iOS bug (not fixed here): `apps/ios/.../MemoEditView.swift` overlays a saved `memo:<id>` draft when opening Edit whenever it has text, and those drafts are never cleared after a successful sync, so a newer version saved elsewhere is replaced by the old phone draft. Desktop/web drafts are resolved against the memo revision (`resolveEditorDraftState`) and are not affected.
+
+### Evernote import
+- Use the in-app importer (Settings → import, Evernote ENEX). Path: `packages/shared/src/note-import/evernote.ts` (ENEX reader) → `note-import/html.ts` `convertImportHtml` (ENML → Markdown via Turndown) → `apps/web/src/lib/note-import/execute.ts`, which creates notes through the import API and then sends both `contentMarkdown` and client-parsed `contentJson` in the final update (so the deployed server's older codec cannot flatten rich content).
+- ENML handling: Evernote's sibling nested lists are re-nested; rich tables (blocks or several lines in cells, spans, unequal column widths) use the HTML-table Markdown form from `packages/shared/src/markdown-table.ts` (`EdgeEverHtmlTableMarkdown`, parsed without a DOM; `markdown-block-start.ts` never splits inside `<table>`); underline `++`, strikethrough `~~`, highlights (`--en-highlight`), `evernote:///` links become plain text. An `en-media` whose resource is missing from the export is a preflight warning (not an error) and imports as an italic "Missing Evernote attachment (TYPE)" line.
+- `scripts/evernote-import-dry-run.mjs <folder>` converts every note in a folder of .enex files and reports tables/checklists/images/highlights kept and any raw HTML left; it writes nothing. `scripts/import-evernote-enex-via-mcp.mjs` is the older MCP path (plain Turndown, Markdown only) and flattens tables; don't use it for rich notes.
+
+### Grammarly opt-out
+- Grammarly (extension or Grammarly Desktop) draws a floating button that overlaps EdgeEver's selection popup. `GRAMMARLY_OPT_OUT_ATTRIBUTES` in `apps/web/src/lib/grammarly-opt-out.ts` (`data-gramm`, `data-gramm_editor`, `data-enable-grammarly` = `false`) is applied to the TipTap editor (`editorProps.attributes` in `EditorPane.tsx`), the CodeMirror Markdown editor (`EditorView.contentAttributes`), the mobile plain-text textarea, `MemoTitleInput.tsx` and the note-list search inputs. Remove the spreads to let Grammarly back in.
+
+### Sidebar Shortcuts and Recent notes
+- Note entries in Shortcuts are the starred notes (`isPinned`, synced; the star in the note list/editor). Notebook and tag entries plus the display order are device-local (`localStorage` per account scope) in `lib/sidebar-shortcuts.ts`; `mergeSidebarShortcuts` combines them. Removing a note from Shortcuts unstars it.
+- Recent notes: last opened notes (5 shown, 10 kept), device-local, recorded in `WorkspaceApp` when a note opens; a note that fails to open (deleted) is dropped.
+- `WorkspaceApp` provides both through `SidebarShortcutsContext` (also `setMemoPinned`). Ids follow offline→server remaps; tag shortcuts follow renames/deletes.
+- UI: `components/SidebarShortcutsSection.tsx`, rendered in `NotebookPane` between “All notes” and “Notebooks” (drag to reorder, right-click/× to remove). `SidebarShortcutsRailMenu` shows both lists as a menu when the sidebar is collapsed to its icon rail. Notebook/tag add/remove: `NotebookTreeItem.tsx` menus and `TagsPane.tsx`.
+
+### Desktop build gotchas
+- Personal desktop build: `CSC_IDENTITY_AUTO_DISCOVERY=false bun run build:desktop:custom` (DMG in `release/desktop/`), then reinstall. It is `build:desktop` plus `-c.extraMetadata.edgeeverAutoUpdate=false`, which turns the in-app updater off so the official release never replaces the custom build. Official `build:desktop` builds keep auto-update (`readPackagedAutoUpdateSetting` / `isDesktopAutoUpdateEnabled` in `apps/desktop/src/main/desktop-update-policy.mjs`, checked by `configureAutoUpdater()` in `index.mjs`). electron-updater's macOS download cache is `~/Library/Caches/@edgeeverdesktop-updater` (Squirrel staging: `~/Library/Caches/org.edgeever.desktop.ShipIt`).
+- `bun run dev:desktop` and the installed app share the same user-data dir; don't run both at once.
+
+### Conventions and gotchas
+- All UI strings go through i18n; add keys to all 9 catalogs in `packages/shared/src/i18n/` in the same position (`catalog.test.mjs` compares key order).
+- Hover hints must use shadcn `Tooltip` (no native `title`), keyboard-focus visible.
+- `WorkspaceApp.tsx` and `EditorPane.tsx` are very large; prefer new focused modules/components and thin wiring.
+- zsh globbing: quote `--include='*.ts'` in grep commands.

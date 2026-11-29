@@ -1,4 +1,5 @@
 import { autoUpdate } from "@floating-ui/react-dom";
+import { GRAMMARLY_OPT_OUT_ATTRIBUTES } from "@/lib/grammarly-opt-out";
 import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
 import { editorClipboardTextSerializer } from "@/lib/editor-clipboard";
 import { useRef, useState, useEffect, useLayoutEffect, useCallback, useMemo, lazy, Suspense, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
@@ -34,6 +35,8 @@ import {
   CopyPlus,
   Lock,
   LockOpen,
+  Star,
+  Link2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EditorTableContextMenu } from "@/components/EditorTableContextMenu";
@@ -181,6 +184,8 @@ import {
   getMemoSaveConflictInfoFromQueueItem,
 } from "@/lib/memo-save-conflict";
 import { copyResourceToClipboard, copyTextToClipboard } from "@/lib/clipboard";
+import { copyNoteLinkToClipboard } from "@/lib/note-link-clipboard";
+import { useSidebarShortcuts } from "@/lib/sidebar-shortcuts";
 import { useNoteProseStylePreference } from "@/lib/note-prose-style-preference";
 import { updateMemoReadingStyle, useMemoReadingStyle } from "@/lib/memo-reading-style";
 import { createClientUuid } from "@/lib/client-id";
@@ -282,6 +287,11 @@ import { getEditorSaveChrome } from "./editor/editor-save-chrome";
 import { classifyEditorSaveFailure, shouldLeaveEditorAfterSaveError } from "./editor/editor-save-failure";
 import { useEditorSaveConflictActions } from "./editor/useEditorSaveConflictActions";
 import { useEditorNoteSearchController } from "./editor/useEditorNoteSearchController";
+import { SelectionHighlightActions } from "./editor/SelectionHighlightActions";
+import { createTableHoverInsertExtension } from "./editor/table-hover-insert";
+import { writeStandaloneMobileEditorCaret } from "@/lib/mobile-editor";
+import { NoteBreadcrumbs } from "./editor/NoteBreadcrumbs";
+import { createListItemReorderExtension } from "./editor/list-item-reorder";
 import { EditorNoteLinkPicker } from "./editor/EditorNoteLinkPicker";
 import { useBrowserImgBedFailure } from "./editor/useBrowserImgBedFailure";
 import { EditorResourceDialogs } from "./editor/EditorResourceDialogs";
@@ -316,7 +326,9 @@ import { insertTranscriptAfterAttachment, removeAttachmentAt, renameAttachmentAt
 import { AttachmentTranscriptContext, type AttachmentTranscript, type AttachmentTranscriptContextValue } from "./editor/AttachmentTranscriptContext";
 import {
   createLocalEditSession,
+  estimateMarkdownOffset,
   focusMobilePlainTextElement,
+  isPlainNoteTextTap,
   getEditorNavigableLinkFromEventTarget,
   getMobilePlainTextElementValue,
   getNoteLinkFromEventTarget,
@@ -383,6 +395,8 @@ type EditorPaneProps = {
   onDocumentActionConsumed?: (requestId: number) => void;
   selectionActionBar?: ReactNode;
   onOpenMemo?: (memoId: string) => void;
+  /** Opens a notebook from the note's breadcrumb trail. */
+  onOpenNotebook?: (notebookId: string) => void;
   onOpenAiPrompts?: () => void;
   companionAvailable?: boolean;
   beforeCompanionApply?: () => Promise<void>;
@@ -468,6 +482,7 @@ const RichEditorPane = ({
   onDocumentActionConsumed,
   selectionActionBar,
   onOpenMemo,
+  onOpenNotebook,
   companionAvailable = false,
   beforeCompanionApply,
   onCompanionNotesChanged,
@@ -598,6 +613,8 @@ const RichEditorPane = ({
   }, [aiAssistantOpen, isLoading, memo?.id]);
   const [phonePreviewOpen, setPhonePreviewOpen] = useState(readEditorPhonePreviewPreference);
   const [memoIdCopyNotice, setMemoIdCopyNotice] = useState<{ status: "copied" | "error"; id: string } | null>(null);
+  const [noteLinkCopyNotice, setNoteLinkCopyNotice] = useState<"copied" | "error" | null>(null);
+  const sidebarShortcuts = useSidebarShortcuts();
   const [resourceCopyNotice, setResourceCopyNotice] = useState<"copied" | "error" | null>(null);
   const resourceCopyNoticeTimerRef = useRef<number | null>(null);
   const handledSaveAndSyncTokenRef = useRef(saveAndSyncToken);
@@ -943,9 +960,9 @@ const RichEditorPane = ({
     return () => window.removeEventListener(MEMO_ID_REMAPPED_EVENT, handleMemoIdRemapped);
   }, []);
 
-  const focusMobileInputTarget = useCallback(() => {
+  const focusMobileInputTarget = useCallback((offset?: number) => {
     if (mobileTextAreaRef.current) {
-      focusMobilePlainTextElement(mobileTextAreaRef.current);
+      focusMobilePlainTextElement(mobileTextAreaRef.current, offset);
     }
   }, []);
 
@@ -1339,6 +1356,10 @@ const RichEditorPane = ({
       }),
       slashCommandExtensionRef.current,
       noteLinkSuggestionExtensionRef.current,
+      createListItemReorderExtension({ getDragLabel: () => t("editorToolbar.dragListItem") }),
+      createTableHoverInsertExtension({
+        getLabels: () => ({ row: t("editorToolbar.addTableRow"), column: t("editorToolbar.addTableColumn") }),
+      }),
     ],
     content: memo
       ? resolveMemoContentDoc(memo.contentJson, memo.contentMarkdown)
@@ -1349,6 +1370,7 @@ const RichEditorPane = ({
       attributes: {
         class: "edgeever-note-rich-editor prose prose-slate max-w-none focus:outline-none min-h-[240px] lg:min-h-[180px]",
         spellcheck: spellcheckEnabled ? "true" : "false",
+        ...GRAMMARLY_OPT_OUT_ATTRIBUTES,
       },
       handleKeyDown: (view, event) => {
         if (view.editable) {
@@ -1920,6 +1942,49 @@ const RichEditorPane = ({
   }, [scheduleResourceMenuHide]);
 
   const handleEditorClickCapture = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+    // Phone layout: tapping the note text starts editing with the caret at the
+    // tapped spot (the Edit button still works). Links, buttons, media and
+    // checkboxes keep their own tap behavior; a text selection is left alone.
+    if (
+      isMobileViewport
+      && !mobileEditingActive
+      && !readOnly
+      && isEditorReady(editor)
+      && event.target instanceof Element
+      && isPlainNoteTextTap(event.target)
+      && (typeof window === "undefined" || window.getSelection()?.isCollapsed !== false)
+    ) {
+      const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+      let offset: number | undefined;
+      if (hit) {
+        const $pos = editor.state.doc.resolve(hit.pos);
+        const block = $pos.parent;
+        const source = mobileTextAreaRef.current ? getMobilePlainTextElementValue(mobileTextAreaRef.current) : mobilePlainText;
+        offset = estimateMarkdownOffset(source, {
+          before: block.textBetween(0, $pos.parentOffset, "\n", " "),
+          after: block.textBetween($pos.parentOffset, block.content.size, "\n", " "),
+          ratio: editor.state.doc.content.size ? hit.pos / editor.state.doc.content.size : 0,
+        });
+      }
+      event.preventDefault();
+      if (onRequestMobileNativeEdit) {
+        // The phone editor is a separate page; hand it the tapped position.
+        if (hit && memo) {
+          const $pos = editor.state.doc.resolve(hit.pos);
+          writeStandaloneMobileEditorCaret({
+            memoId: memo.id,
+            pos: hit.pos,
+            before: $pos.parent.textBetween(0, $pos.parentOffset, "\n", " "),
+          });
+        }
+        onRequestMobileNativeEdit();
+        return;
+      }
+      setIsMobileEditing(true);
+      window.requestAnimationFrame(() => focusMobileInputTarget(offset));
+      return;
+    }
+
     const noteLink = getNoteLinkFromEventTarget(event.target);
     const memoId = parseMemoLinkHref(noteLink?.getAttribute("href"));
     if (shouldOpenInternalNoteLink(event, memoId)) {
@@ -1976,7 +2041,7 @@ const RichEditorPane = ({
         });
       }
     }
-  }, [editor, effectiveReadOnly, isMobileViewport, onOpenMemo, showEditorLinkOpenHint]);
+  }, [editor, effectiveReadOnly, focusMobileInputTarget, isMobileViewport, memo, mobileEditingActive, mobilePlainText, onOpenMemo, onRequestMobileNativeEdit, readOnly, showEditorLinkOpenHint]);
 
   const handleEditorFocusCapture = useCallback((event: ReactFocusEvent<HTMLDivElement>) => {
     if (showAttachmentMenu(event.target)) return;
@@ -3095,6 +3160,15 @@ const RichEditorPane = ({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleExportPdf]);
+
+  const handleCopyNoteLink = useCallback(async () => {
+    if (!memo || isLocalMemoId(memo.id)) {
+      return;
+    }
+    const copied = await copyNoteLinkToClipboard({ id: memo.id, title }, t("common.untitledMemo"));
+    setNoteLinkCopyNotice(copied ? "copied" : "error");
+    window.setTimeout(() => setNoteLinkCopyNotice(null), copied ? 2200 : 3000);
+  }, [memo, t, title]);
 
   const handleCopyMemoId = useCallback(async () => {
     if (!memo || isLocalMemoId(memo.id)) {
@@ -4258,21 +4332,11 @@ const RichEditorPane = ({
               </Button>
             )}
             titleInput={(
-              <MemoTitleInput
-                ref={titleInputRef}
-                className="w-full min-w-0 px-2"
-                value={title}
-                readOnly={effectiveReadOnly}
-                onValueChange={(nextTitle) => {
-                  if (memoFieldsRef.current.memoId === memo.id) memoFieldsRef.current = { ...memoFieldsRef.current, title: nextTitle };
-                  setMemoFields((fields) => fields.memoId === memo.id
-                    ? { ...fields, title: nextTitle }
-                    : fields);
-                  updatePropertyField("title", nextTitle);
-                  persistCurrentDraft(nextTitle, tagsText, getMobilePlainTextValue());
-                  markDirty();
-                }}
-                placeholder={t("common.untitledMemo")}
+              <NoteBreadcrumbs
+                notebooks={notebooks}
+                notebookId={memo.notebookId}
+                title={title}
+                onOpenNotebook={onOpenNotebook}
               />
             )}
           />
@@ -4300,6 +4364,25 @@ const RichEditorPane = ({
             }}
             trailingActions={(
               <>
+                {sidebarShortcuts && memo && !memo.isDeleted && !readOnly && (() => {
+                  // Starred notes are the note entries in the sidebar's Shortcuts.
+                  const starred = Boolean(memo.isPinned);
+                  const label = t(starred ? "sidebarShortcuts.unstar" : "sidebarShortcuts.add");
+                  return (
+                    <IconTooltip label={label}>
+                      <Button
+                        className={cn("hidden h-7 w-7 shrink-0 sm:inline-flex", starred && "text-amber-500 hover:text-amber-600")}
+                        size="icon"
+                        variant="ghost"
+                        aria-label={label}
+                        aria-pressed={starred}
+                        onClick={() => sidebarShortcuts.setMemoPinned(memo.id, !starred)}
+                      >
+                        <Star className={cn("h-3.5 w-3.5", starred && "fill-amber-400")} />
+                      </Button>
+                    </IconTooltip>
+                  );
+                })()}
                 {!readOnly && (
                   <IconTooltip label={`${t(desktopReadingProtection ? "editor.disableReadingProtection" : "editor.enableReadingProtection")} (${formatShortcutBinding(shortcutSettings.toggleReadingProtection)})`}>
                     <Button
@@ -4585,6 +4668,14 @@ const RichEditorPane = ({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+                  disabled={isLocalMemoId(memo.id)}
+                  onClick={() => void handleCopyNoteLink()}
+                >
+                  <Link2 className="h-4 w-4 text-slate-500" />
+                  {t(isLocalMemoId(memo.id) ? "sidebarShortcuts.copyNoteLinkAfterSync" : "sidebarShortcuts.copyNoteLink")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
                   onClick={openNoteReplace}
                   disabled={effectiveReadOnly}
                 >
@@ -4845,6 +4936,33 @@ const RichEditorPane = ({
             )}
             style={isDesktopColumn ? { maxWidth: EDITOR_CONTENT_MAX_WIDTH } : undefined}
           >
+            <div className="edgeever-note-inline-title-row px-4 pb-1 pt-4 sm:px-7" data-note-inline-title="">
+              <MemoTitleInput
+                ref={titleInputRef}
+                className="edgeever-note-inline-title w-full min-w-0 rounded-none px-0 py-1 text-[2em] font-bold leading-tight tracking-tight text-slate-950 hover:bg-transparent focus-visible:bg-transparent focus-visible:shadow-none sm:text-[2em]"
+                onKeyDown={(event) => {
+                  // Enter moves on to the note body, like Evernote.
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    if (useMarkdownSourceEditor) markdownSourceEditorRef.current?.focus?.();
+                    else if (useMobilePlainTextEditor) mobileTextAreaRef.current?.focus();
+                    else if (isEditorReady(editor)) editor.chain().focus("start").run();
+                  }
+                }}
+                value={title}
+                readOnly={effectiveReadOnly}
+                onValueChange={(nextTitle) => {
+                  if (memoFieldsRef.current.memoId === memo.id) memoFieldsRef.current = { ...memoFieldsRef.current, title: nextTitle };
+                  setMemoFields((fields) => fields.memoId === memo.id
+                    ? { ...fields, title: nextTitle }
+                    : fields);
+                  updatePropertyField("title", nextTitle);
+                  persistCurrentDraft(nextTitle, tagsText, getMobilePlainTextValue());
+                  markDirty();
+                }}
+                placeholder={t("common.untitledMemo")}
+              />
+            </div>
             {useMobilePlainTextEditor ? (
               <>
                 <textarea
@@ -4860,6 +4978,7 @@ const RichEditorPane = ({
                   name="memo-body"
                   spellCheck={spellcheckEnabled}
                   data-edgeever-mobile-editor="plain-textarea"
+                  {...GRAMMARLY_OPT_OUT_ATTRIBUTES}
                   aria-label={t("editor.noteBodyAria")}
                   className="block min-h-[60dvh] w-full resize-none border border-slate-200 bg-card px-4 py-3 pr-32 text-base leading-7 text-slate-950 outline-none placeholder:text-slate-400 sm:px-7"
                   placeholder={t("editor.placeholder")}
@@ -4948,6 +5067,7 @@ const RichEditorPane = ({
                   options={aiBubbleMenu.options}
                 >
                   <SelectionAiActions
+                    leading={editor && !effectiveReadOnly ? <SelectionHighlightActions editor={editor} /> : null}
                     onExplain={() => requestSelectionAi("explain")}
                     onTranslate={() => requestSelectionAi("translate")}
                     onAsk={() => requestSelectionAi("ask")}
@@ -5072,6 +5192,12 @@ const RichEditorPane = ({
         onRename={handleResourceRename}
         onDelete={handleResourceDelete}
       />
+
+      {noteLinkCopyNotice && (
+        <ClipboardCopyNotice status={noteLinkCopyNotice}>
+          {t(noteLinkCopyNotice === "copied" ? "sidebarShortcuts.noteLinkCopied" : "sidebarShortcuts.noteLinkCopyFailed")}
+        </ClipboardCopyNotice>
+      )}
 
       {memoIdCopyNotice && (
         <ClipboardCopyNotice status={memoIdCopyNotice.status}>

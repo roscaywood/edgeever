@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, type ClipboardEvent as ReactClipboardEvent } from "react";
+import { GRAMMARLY_OPT_OUT_ATTRIBUTES } from "@/lib/grammarly-opt-out";
 import CodeMirror, {
   EditorView,
   Decoration,
@@ -283,6 +284,7 @@ export const MarkdownSourceEditor = forwardRef<MarkdownSourceEditorRef, Markdown
         }, { decorations: (plugin) => plugin.decorations }),
         markdown(),
         EditorView.lineWrapping,
+        EditorView.contentAttributes.of({ ...GRAMMARLY_OPT_OUT_ATTRIBUTES }),
         baseEditorTheme,
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {

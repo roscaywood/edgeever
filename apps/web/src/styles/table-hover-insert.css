@@ -1,0 +1,44 @@
+/* Table "+" inserters (see components/editor/table-hover-insert.ts). */
+.edgeever-table-insert-button {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(var(--slate-300-rgb, 203 213 225));
+  border-radius: 9999px;
+  background: var(--color-card, #fff);
+  color: rgb(var(--slate-600-rgb, 71 85 105));
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.12);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.edgeever-table-insert-button:hover {
+  border-color: #16a06e;
+  background: #16a06e;
+  color: #fff;
+}
+
+.edgeever-table-insert-button[hidden],
+.edgeever-table-insert-guide[hidden] {
+  display: none;
+}
+
+.edgeever-table-insert-guide {
+  position: fixed;
+  z-index: 39;
+  border-radius: 1px;
+  background: #16a06e;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+@media print {
+  .edgeever-table-insert-button,
+  .edgeever-table-insert-guide {
+    display: none !important;
+  }
+}

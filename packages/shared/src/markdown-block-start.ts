@@ -55,7 +55,8 @@ const dollarPairs = (line: string) => line.split("$$").length - 1;
 
 /**
  * Indexes of paragraph separators (`\n\n`) that can be omitted between parse
- * chunks. Lists, quotes, tables, fences, display math, galleries, and details
+ * chunks. Lists, quotes, tables (GFM and rich HTML), fences, display math,
+ * galleries, and details
  * stay in one piece.
  */
 const paragraphChunkBoundaries = (markdown: string): ChunkBoundary[] => {
@@ -65,10 +66,11 @@ const paragraphChunkBoundaries = (markdown: string): ChunkBoundary[] => {
   let math = false;
   let gallery = false;
   let details = 0;
+  let htmlTables = 0;
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]?.text ?? "";
-    const protectedRegion = Boolean(fence || math || gallery || details > 0);
+    const protectedRegion = Boolean(fence || math || gallery || details > 0 || htmlTables > 0);
 
     if (!protectedRegion && index > 0 && isBlankLine(line)) {
       const previous = lines[index - 1]?.text ?? "";
@@ -116,6 +118,10 @@ const paragraphChunkBoundaries = (markdown: string): ChunkBoundary[] => {
     const opened = line.match(/<details\b/gi)?.length ?? 0;
     const closed = line.match(/<\/details\b/gi)?.length ?? 0;
     details = Math.max(0, details + opened - closed);
+    // Rich tables (markdown-table.ts) hold blank lines inside cells.
+    const tablesOpened = line.match(/<table\b/gi)?.length ?? 0;
+    const tablesClosed = line.match(/<\/table\b/gi)?.length ?? 0;
+    htmlTables = Math.max(0, htmlTables + tablesOpened - tablesClosed);
   }
 
   return boundaries;

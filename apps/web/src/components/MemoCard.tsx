@@ -50,6 +50,7 @@ export const MemoCard = ({
   sortMode,
   multiSelectKeyDown,
   onOpen,
+  onOpenInNewWindow,
   onPrefetch,
   onRestore,
   onDelete,
@@ -70,6 +71,8 @@ export const MemoCard = ({
   sortMode: MemoSortMode;
   multiSelectKeyDown: boolean;
   onOpen: () => void;
+  /** Desktop: double-click opens the note in its own window. */
+  onOpenInNewWindow?: () => void;
   onPrefetch?: () => void;
   onRestore: () => void;
   onDelete: () => void;
@@ -440,6 +443,11 @@ export const MemoCard = ({
           onPointerCancel={handlePointerEnd}
           onLostPointerCapture={resetLongPress}
           onClick={handleClick}
+          onDoubleClick={(event) => {
+            if (!onOpenInNewWindow || isTrashView || selectionMode || event.metaKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            onOpenInNewWindow();
+          }}
           onContextMenu={handleContextMenu}
           onKeyDown={handleKeyDown}
         >

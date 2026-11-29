@@ -964,11 +964,29 @@ struct MemoEditView: View {
                 expectedRevision = memo.revision
                 expectedContentHash = memo.contentHash
                 memoId = memo.id
-                // Overlay draft only when it still has body (or memo was already empty).
+                // A phone draft is only used when it is based on the newest
+                // synced version (or still waiting to upload); see
+                // MemoDraftResolution. Stale drafts are dropped instead of
+                // replacing a newer version saved on another device.
                 if let draft = try? env.drafts.read(scope: scope, key: DraftRepository.memoKey(id)) {
-                    let draftBody = draft.contentMarkdown.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let memoBody = memo.contentMarkdown.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !draftBody.isEmpty || memoBody.isEmpty {
+                    let hasPendingUpload = ((try? env.outbox.listItems(scope: scope)) ?? [])
+                        .contains { $0.memoId == id }
+                    let resolution = MemoDraftResolution.resolve(
+                        memoRevision: memo.revision,
+                        memoMarkdown: memo.contentMarkdown,
+                        draftExpectedRevision: draft.expectedRevision,
+                        draftMarkdown: draft.contentMarkdown,
+                        hasPendingUpload: hasPendingUpload
+                    )
+                    switch resolution {
+                    case .useMemo(let clearDraft):
+                        if clearDraft {
+                            try? env.drafts.clear(scope: scope, key: DraftRepository.memoKey(id))
+                        }
+                    case .useDraft, .conflict:
+                        // .conflict keeps the draft's older base revision so the
+                        // pending upload is rejected as a conflict and resolved
+                        // on the conflict screen rather than overwriting.
                         title = draft.title
                         tagsText = draft.tagsText
                         contentMarkdown = draft.contentMarkdown

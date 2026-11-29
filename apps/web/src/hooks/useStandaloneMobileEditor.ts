@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { consumeStandaloneMobileEditorReturn, openStandaloneMobileEditor } from "@/lib/mobile-editor";
-
-const MOBILE_EDITOR_QUERY = "(max-width: 639px)";
+// Same rule as the editor: phone editing only on small touch screens.
+import { MOBILE_EDITOR_QUERY } from "@/components/editor/editor-pane-helpers";
 
 export const useStandaloneMobileEditor = ({
   memoId,

@@ -1,0 +1,3 @@
+#include "../Debug.xcconfig"
+#include "Signing.defaults.xcconfig"
+#include? "Signing.local.xcconfig"

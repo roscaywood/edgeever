@@ -34,7 +34,7 @@
 .edgeever-editor[data-note-palette]:not([data-note-palette="native"]) .markdown-content th {
   background: var(--note-palette-accent);
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 400; /* no automatic bold in table headers */
 }
 
 .edgeever-editor[data-note-palette]:not([data-note-palette="native"]) .ProseMirror th strong,
@@ -53,7 +53,7 @@
 
 .edgeever-editor[data-note-palette]:not([data-note-palette="native"]) .ProseMirror tbody tr:nth-child(even) td,
 .edgeever-editor[data-note-palette]:not([data-note-palette="native"]) .markdown-content tbody tr:nth-child(even) td {
-  background: #f9fafb;
+  background: transparent; /* no gray table shading */
 }
 
 .edgeever-editor[data-note-palette]:not([data-note-palette="native"]) .ProseMirror tbody tr:hover td,
@@ -97,7 +97,7 @@
 
 :root.dark .edgeever-editor[data-note-palette]:not([data-note-palette="native"]) .ProseMirror tbody tr:nth-child(even) td,
 :root.dark .edgeever-editor[data-note-palette]:not([data-note-palette="native"]) .markdown-content tbody tr:nth-child(even) td {
-  background: rgba(255, 255, 255, 0.03);
+  background: transparent; /* no gray table shading */
 }
 
 :root.dark .edgeever-editor[data-note-palette]:not([data-note-palette="native"]) .ProseMirror tbody tr:hover td,

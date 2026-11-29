@@ -30,6 +30,10 @@ export type NoteLinkSuggestionHandle = {
 };
 
 const noteLinkSuggestionPluginKey = new PluginKey("edgeever-note-link-suggestion");
+const noteLinkBracketSuggestionPluginKey = new PluginKey("edgeever-note-link-bracket-suggestion");
+
+/** `[[Title]]` is typed wiki-style; drop a closing `]]` before searching. */
+export const normalizeBracketNoteLinkQuery = (query: string) => query.replace(/\]{1,2}$/u, "").trim();
 
 export const filterNoteLinkSuggestions = (items: MemoSummary[], currentMemoId: string | null) =>
   items.filter((memo) => memo.id !== currentMemoId && !memo.isDeleted);
@@ -136,32 +140,16 @@ export const createNoteLinkSuggestionExtension = ({
 }) => Extension.create({
   name: "edgeeverNoteLinkSuggestion",
   addProseMirrorPlugins() {
-    return [Suggestion<MemoSummary, MemoSummary>({
-      editor: this.editor,
-      pluginKey: noteLinkSuggestionPluginKey,
-      char: "@",
+    const editor = this.editor;
+    const sharedOptions = {
+      editor,
       allowSpaces: true,
       allowedPrefixes: null,
-      placement: "bottom-start",
+      placement: "bottom-start" as const,
       offset: { mainAxis: 6 },
       decorationClass: "edgeever-note-link-query",
-      allow: ({ state, range }) => {
-        const position = state.doc.resolve(range.from);
-        // Check the paragraph boundary, since formatting can split a word into text nodes.
-        const prefix = position.parent.textBetween(
-          Math.max(0, position.parentOffset - 1), position.parentOffset, "\n",
-          (node) => node.type.name === "hardBreak" ? "\n" : "\ufffc",
-        );
-        return this.editor.isEditable && position.parent.type.name === "paragraph"
-          && (position.parentOffset === 0 || /\s/u.test(prefix));
-      },
-      items: async ({ query }) => {
-        const currentMemoId = getCurrentMemoId();
-        const memos = await searchMemos(query);
-        return filterNoteLinkSuggestions(memos, currentMemoId);
-      },
-      command: ({ editor, range, props }) => insertSuggestedNoteLink({
-        editor,
+      command: ({ editor: target, range, props }: { editor: Editor; range: Range; props: MemoSummary }) => insertSuggestedNoteLink({
+        editor: target,
         item: props,
         labels: getLabels(),
         range,
@@ -170,15 +158,15 @@ export const createNoteLinkSuggestionExtension = ({
         let renderer: ReactRenderer<NoteLinkSuggestionHandle, NoteLinkSuggestionProps> | null = null;
         let unmount: (() => void) | null = null;
         return {
-          onStart: (props) => {
+          onStart: (props: SuggestionProps<MemoSummary, MemoSummary>) => {
             renderer = new ReactRenderer(NoteLinkSuggestion, {
               editor: props.editor,
               props: { ...props, labels: getLabels() },
             });
             unmount = props.mount(renderer.element);
           },
-          onUpdate: (props) => renderer?.updateProps({ ...props, labels: getLabels() }),
-          onKeyDown: (props) => renderer?.ref?.onKeyDown(props) ?? false,
+          onUpdate: (props: SuggestionProps<MemoSummary, MemoSummary>) => renderer?.updateProps({ ...props, labels: getLabels() }),
+          onKeyDown: (props: SuggestionKeyDownProps) => renderer?.ref?.onKeyDown(props) ?? false,
           onExit: () => {
             unmount?.();
             renderer?.destroy();
@@ -187,6 +175,47 @@ export const createNoteLinkSuggestionExtension = ({
           },
         };
       },
-    })];
+    };
+    const searchSuggestions = async (query: string) => {
+      const currentMemoId = getCurrentMemoId();
+      const memos = await searchMemos(query);
+      return filterNoteLinkSuggestions(memos, currentMemoId);
+    };
+
+    return [
+      Suggestion<MemoSummary, MemoSummary>({
+        ...sharedOptions,
+        pluginKey: noteLinkSuggestionPluginKey,
+        char: "@",
+        allow: ({ state, range }) => {
+          const position = state.doc.resolve(range.from);
+          // Check the paragraph boundary, since formatting can split a word into text nodes.
+          const prefix = position.parent.textBetween(
+            Math.max(0, position.parentOffset - 1), position.parentOffset, "\n",
+            (node) => node.type.name === "hardBreak" ? "\n" : "\ufffc",
+          );
+          return editor.isEditable && position.parent.type.name === "paragraph"
+            && (position.parentOffset === 0 || /\s/u.test(prefix));
+        },
+        items: ({ query }) => searchSuggestions(query),
+      }),
+      // Wiki-style `[[` is unambiguous, so it opens anywhere in a paragraph
+      // except inside inline code.
+      Suggestion<MemoSummary, MemoSummary>({
+        ...sharedOptions,
+        pluginKey: noteLinkBracketSuggestionPluginKey,
+        char: "[[",
+        allow: ({ state, range }) => {
+          const position = state.doc.resolve(range.from);
+          const inCode = position.marks().some((mark) => mark.type.name === "code")
+            || state.doc.resolve(range.to).marks().some((mark) => mark.type.name === "code");
+          // A typed "]]" closes the link: don't keep suggesting (and replacing)
+          // the rest of the paragraph after it.
+          const closed = state.doc.textBetween(range.from + 2, range.to, "\n").includes("]]");
+          return editor.isEditable && position.parent.type.name === "paragraph" && !inCode && !closed;
+        },
+        items: ({ query }) => searchSuggestions(normalizeBracketNoteLinkQuery(query)),
+      }),
+    ];
   },
 });

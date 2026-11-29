@@ -33,6 +33,7 @@ const mount = async () => {
   const requests = [];
   const opened = [];
   let errors = 0;
+  const reasons = [];
   let openLink;
   const repository = {
     getMemo(id) {
@@ -46,7 +47,7 @@ const mount = async () => {
       repository: repo,
       navigationScope: scope,
       onOpen: (memo) => opened.push(memo),
-      onError: () => { errors += 1; },
+      onError: (memoId, reason) => { errors += 1; reasons.push([memoId, reason.missing]); },
     });
     return null;
   };
@@ -54,7 +55,7 @@ const mount = async () => {
     await act(async () => root.render(createElement(Harness, { scope, repo })));
   };
   await render();
-  return { render, requests, opened, errors: () => errors, open: (id) => openLink(id) };
+  return { render, requests, opened, reasons, errors: () => errors, open: (id) => openLink(id) };
 };
 
 describe("internal memo link navigation", () => {
@@ -165,5 +166,21 @@ describe("internal memo link navigation", () => {
     await opening;
     expect(h.opened).toEqual([]);
     expect(h.errors()).toBe(0);
+  });
+
+  test("reports a note as missing only when it is deleted or not found", async () => {
+    const h = await mount();
+    for (const [id, settle] of [
+      ["deleted", (r) => r.resolve({ memo: { id: "deleted", notebookId: "nb", isDeleted: true } })],
+      ["gone", (r) => r.reject(Object.assign(new Error("not found"), { status: 404 }))],
+      ["offline", (r) => r.reject(new TypeError("Failed to fetch"))],
+    ]) {
+      const opening = h.open(id);
+      await act(async () => {
+        settle(h.requests.at(-1));
+        await opening;
+      });
+    }
+    expect(h.reasons).toEqual([["deleted", true], ["gone", true], ["offline", false]]);
   });
 });

@@ -39,3 +39,6 @@ AuthKey_*.p8
 .DS_Store
 *.swp
 *~
+
+# Personal custom build (project.custom.yml) — generated locally
+EdgeEverCustom.xcodeproj/

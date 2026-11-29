@@ -141,7 +141,7 @@
 .edgeever-editor[data-editor-theme="outline-emerald"]:not([data-editor-theme="default"]) .ProseMirror th {
   background: var(--editor-theme-soft);
   color: var(--editor-theme-heading);
-  font-weight: 600;
+  font-weight: 400; /* no automatic bold in table headers */
 }
 
 .edgeever-editor[data-editor-theme="outline-emerald"]:not([data-editor-theme="default"]) .ProseMirror .edgeever-theme-block {

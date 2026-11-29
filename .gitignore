@@ -60,3 +60,6 @@ apps/mobile/ios/
 /assets/brand/edgeever-concept-13.png
 /docs/notion-ai-feature-landscape.en-US.md
 /docs/notion-ai-feature-landscape.zh-CN.md
+
+# graphify code map (local, regenerate with: graphify update .)
+graphify-out/

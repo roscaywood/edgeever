@@ -5,6 +5,50 @@ export const MOBILE_EDITOR_RETURN_PARAM = "mobileEditorReturn";
 const STANDALONE_MOBILE_EDITOR_MEMO_KEY = "edgeever-standalone-mobile-editor-memo-id";
 const STANDALONE_MOBILE_EDITOR_RETURN_KEY = "edgeever-standalone-mobile-editor-return-memo-id";
 const STANDALONE_MOBILE_EDITOR_RETURN_PREVIEW_KEY = "edgeever-standalone-mobile-editor-return-preview";
+const STANDALONE_MOBILE_EDITOR_CARET_KEY = "edgeever-standalone-mobile-editor-caret";
+
+/** Where the user tapped in the read view, so the editor page opens there. */
+export type StandaloneMobileEditorCaret = { memoId: string; pos: number; before: string };
+
+export const writeStandaloneMobileEditorCaret = (caret: StandaloneMobileEditorCaret) => {
+  try {
+    sessionStorage.setItem(STANDALONE_MOBILE_EDITOR_CARET_KEY, JSON.stringify(caret));
+  } catch {
+    // Without storage the editor simply opens at the end.
+  }
+};
+
+export const takeStandaloneMobileEditorCaret = (memoId: string | null): StandaloneMobileEditorCaret | null => {
+  try {
+    const raw = sessionStorage.getItem(STANDALONE_MOBILE_EDITOR_CARET_KEY);
+    sessionStorage.removeItem(STANDALONE_MOBILE_EDITOR_CARET_KEY);
+    if (!raw || !memoId) return null;
+    const caret = JSON.parse(raw) as Partial<StandaloneMobileEditorCaret>;
+    return caret.memoId === memoId && typeof caret.pos === "number" && Number.isFinite(caret.pos)
+      ? { memoId, pos: caret.pos, before: typeof caret.before === "string" ? caret.before : "" }
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Resolve a stored tap to a document position: use it directly when the text
+ * before it still matches, else search for that text; null means "no match".
+ */
+export const resolveStandaloneMobileEditorCaret = (
+  caret: Pick<StandaloneMobileEditorCaret, "pos" | "before">,
+  docSize: number,
+  textBefore: (pos: number) => string | null,
+  findAfterText: (text: string) => number | null,
+) => {
+  const pos = Math.min(Math.max(caret.pos, 0), docSize);
+  const anchor = caret.before.slice(-24);
+  if (!anchor) return pos;
+  const actual = textBefore(pos);
+  if (actual !== null && actual.endsWith(anchor)) return pos;
+  return findAfterText(anchor);
+};
 
 export type MobileEditorReturnPreview = {
   memoId: string;

@@ -7,6 +7,7 @@ import {
   filterNoteLinkSuggestions,
   insertSuggestedNoteLink,
   createNoteLinkSuggestionExtension,
+  normalizeBracketNoteLinkQuery,
 } from "./NoteLinkSuggestion.tsx";
 
 const labels = {
@@ -25,7 +26,7 @@ const memo = (overrides) => ({
 });
 
 describe("note link suggestion", () => {
-  const suggestionFor = (content) => {
+  const suggestionFor = (content, pluginKey = "edgeever-note-link-suggestion$") => {
     ensureTestWindowDom();
     const editor = new Editor({
       extensions: [StarterKit, createNoteLinkSuggestionExtension({
@@ -37,7 +38,7 @@ describe("note link suggestion", () => {
     });
     try {
       const initialState = editor.state.reconfigure({ plugins: editor.extensionManager.plugins });
-      const plugin = initialState.plugins.find((item) => item.key.startsWith("edgeever-note-link-suggestion$"));
+      const plugin = initialState.plugins.find((item) => item.key.startsWith(pluginKey));
       const state = initialState.apply(initialState.tr.setSelection(TextSelection.atEnd(initialState.doc)));
       return plugin.getState(state);
     } finally {
@@ -80,6 +81,26 @@ describe("note link suggestion", () => {
       { type: "text", text: "user", marks: [{ type: "code" }] },
       { type: "text", text: "@example.com" },
     ]).active).toBe(false);
+  });
+
+  test("[[ opens a wiki-style note picker anywhere in a paragraph", () => {
+    const bracket = (content) => suggestionFor(content, "edgeever-note-link-bracket-suggestion$");
+    for (const [text, query] of [["[[", ""], ["[[项目", "项目"], ["参考[[项目 笔记", "项目 笔记"], ["see [[Plan]", "Plan]"]]) {
+      const suggestion = bracket([{ type: "text", text }]);
+      expect(suggestion.active).toBe(true);
+      expect(suggestion.query).toBe(query);
+    }
+    expect(bracket([{ type: "text", text: "[项目" }]).active).toBe(false);
+    // A closed [[link]] stops suggesting, so Enter later can't replace the paragraph.
+    expect(bracket([{ type: "text", text: "see [[Plan]]" }]).active).toBe(false);
+    expect(bracket([{ type: "text", text: "see [[Plan]] for details" }]).active).toBe(false);
+    expect(bracket([{ type: "text", text: "[[code", marks: [{ type: "code" }] }]).active).toBe(false);
+  });
+
+  test("[[ queries ignore a typed closing ]]", () => {
+    expect(normalizeBracketNoteLinkQuery("Plan]]")).toBe("Plan");
+    expect(normalizeBracketNoteLinkQuery(" Plan ]")).toBe("Plan");
+    expect(normalizeBracketNoteLinkQuery("a]]b")).toBe("a]]b");
   });
 
   test("excludes the current and deleted notes", () => {

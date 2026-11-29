@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useRef, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
-import { ChevronDown, MoreHorizontal, Palette, Plus, Pencil, Trash2, Share2, Globe } from "lucide-react";
+import { BookmarkMinus, BookmarkPlus, ChevronDown, MoreHorizontal, Palette, Plus, Pencil, Trash2, Share2, Globe } from "lucide-react";
 import type { NotebookNode, NotebookDropPosition } from "@/lib/app-helpers";
 import {
   hasMemoDragData,
@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/context-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { contentEnterMotion, treeEnterMotion } from "@/lib/motion";
+import { useSidebarShortcuts } from "@/lib/sidebar-shortcuts";
 
 const ShareNotebookDialog = lazy(() => import("./dialogs/ShareNotebookDialog").then(module => ({ default: module.ShareNotebookDialog })));
 
@@ -73,6 +74,9 @@ export const NotebookTreeItem = ({
   const directlyShared = Boolean(sharedNotebookIds?.has(node.id));
   const publicNotebook = inheritedPublic || directlyShared;
   const shareActionLabel = t("sharing.notebookTitle");
+  const sidebarShortcuts = useSidebarShortcuts();
+  const isNotebookShortcut = sidebarShortcuts?.isShortcut("notebook", node.id) ?? false;
+  const toggleNotebookShortcut = () => sidebarShortcuts?.toggleShortcut({ kind: "notebook", id: node.id, label: node.name });
   const open = !collapsedNotebookIds.has(node.id);
   const hasChildren = node.children.length > 0;
   const showsSplitCount = !showDescendantNotes && hasChildren;
@@ -358,6 +362,16 @@ export const NotebookTreeItem = ({
                   >
                     <Share2 className="h-4 w-4" />{shareActionLabel}
                   </button>
+                  {sidebarShortcuts && (
+                    <button
+                      className="flex h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-xs outline-none hover:bg-slate-100"
+                      type="button"
+                      onClick={event => { event.stopPropagation(); setActionsOpen(false); toggleNotebookShortcut(); }}
+                    >
+                      {isNotebookShortcut ? <BookmarkMinus className="h-4 w-4" /> : <BookmarkPlus className="h-4 w-4" />}
+                      {t(isNotebookShortcut ? "sidebarShortcuts.remove" : "sidebarShortcuts.add")}
+                    </button>
+                  )}
                 {isInbox ? (
                   <>
                     <div className="-mx-1 my-1 h-px bg-slate-100" />
@@ -426,6 +440,12 @@ export const NotebookTreeItem = ({
           <ContextMenuItem className="flex h-9 items-center gap-2 px-3 text-xs cursor-pointer" onClick={() => setShareOpen(true)}>
             <Share2 className="h-4 w-4" />{shareActionLabel}
           </ContextMenuItem>
+          {sidebarShortcuts && (
+            <ContextMenuItem className="flex h-9 items-center gap-2 px-3 text-xs cursor-pointer" onClick={toggleNotebookShortcut}>
+              {isNotebookShortcut ? <BookmarkMinus className="h-4 w-4" /> : <BookmarkPlus className="h-4 w-4" />}
+              {t(isNotebookShortcut ? "sidebarShortcuts.remove" : "sidebarShortcuts.add")}
+            </ContextMenuItem>
+          )}
           {isInbox ? (
             <>
               <ContextMenuSeparator className="my-1 h-px bg-slate-100" />

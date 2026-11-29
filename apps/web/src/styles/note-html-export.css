@@ -1,3 +1,5 @@
+@import "./list-bullets.css";
+
 * {
   box-sizing: border-box;
 }
@@ -289,7 +291,7 @@ body {
   width: 100%;
   margin: 1.25rem 0;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: 1em;
   line-height: 1.45;
 }
 
@@ -302,8 +304,8 @@ body {
 }
 
 .edgeever-html-content th {
-  background: #f1f5f9;
-  font-weight: 700;
+  background: transparent; /* no gray table shading */
+  font-weight: 400; /* no automatic bold in table headers */
 }
 
 .edgeever-html-content [data-edgeever-theme-block] {
@@ -387,3 +389,18 @@ body {
     padding: 0;
   }
 }
+
+/* Text highlights (see styles/highlight.css). */
+mark {
+  background-color: #fff1a1;
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+mark[data-color="green"] { background-color: #c8f0d0; }
+mark[data-color="blue"] { background-color: #c6e4ff; }
+mark[data-color="pink"] { background-color: #ffd1e3; }
+mark[data-color="purple"] { background-color: #e1d5ff; }
+mark[data-color="orange"] { background-color: #ffdab3; }

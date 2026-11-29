@@ -380,6 +380,8 @@ const rerenderPreview = () => {
   void renderPreview(payload).catch((error) => {
     console.error("Failed to rebuild note print preview", error);
     setText(status, payload.labels.error);
+    // Let the user try another option instead of leaving every control locked.
+    setActionsDisabled(false);
   }).finally(() => {
     rendering = false;
   });
@@ -405,17 +407,19 @@ scaleSelect?.addEventListener("change", () => {
   rerenderPreview();
 });
 printButton?.addEventListener("click", () => {
-  if (!preview || !printButton || printButton.disabled) return;
-  printButton.disabled = true;
+  if (!preview || !printButton || printButton.disabled || rendering) return;
+  // Lock every option while the PDF is captured, so the preview can't be
+  // rebuilt (e.g. a new orientation) halfway through the save.
+  setActionsDisabled(true);
   setText(status, printPreparingLabel);
   void downloadNotePrintPdf(preview, printTitle, "EdgeEver").then(() => {
     setText(status, printReadyLabel);
-    printButton.disabled = false;
   }).catch((error) => {
     console.error("Failed to save note PDF", error);
     setText(status, printReadyLabel);
-    printButton.disabled = false;
     window.print();
+  }).finally(() => {
+    setActionsDisabled(false);
   });
 });
 

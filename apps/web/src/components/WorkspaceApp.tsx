@@ -109,6 +109,7 @@ import { shouldAcceptRemoteMemoDetail } from "@/lib/memo-detail-freshness";
 import {
   clearLocalScope,
   createLocalDataScope,
+  isLocalMemoId,
   putLocalMemo,
   putLocalNotebook,
 } from "@/lib/local-mirror";
@@ -130,6 +131,7 @@ import { useNoteProse } from "@/hooks/useNoteProse";
 import { useWorkspacePreferences } from "@/hooks/useWorkspacePreferences";
 import { useWorkspaceSelection } from "@/hooks/useWorkspaceSelection";
 import { useMemoLinkNavigation } from "@/hooks/useMemoLinkNavigation";
+import { SidebarShortcutsContext, useRecentMemosStore, useSidebarShortcutsStore, type SidebarShortcutsContextValue } from "@/lib/sidebar-shortcuts";
 import { useMemoSelectionReconciliation } from "@/hooks/useMemoSelectionReconciliation";
 import { useNotebookSelectionReconciliation } from "@/hooks/useNotebookSelectionReconciliation";
 import { useWorkspaceQueuedSync } from "@/hooks/useWorkspaceQueuedSync";
@@ -212,6 +214,8 @@ export const WorkspaceApp = ({
     [user?.id]
   );
   const repository = useMemo(() => createRepository(localDataScope), [localDataScope]);
+  const sidebarShortcutsStore = useSidebarShortcutsStore(localDataScope);
+  const recentMemosStore = useRecentMemosStore(localDataScope);
   const isInitialSettingsRoute = route.isSettings;
   const isInitialPluginsRoute = route.isPlugins;
   const isInitialTemplatesRoute = route.isTemplates;
@@ -1575,6 +1579,15 @@ export const WorkspaceApp = ({
     ? queryClient.getQueryData<{ memo: MemoDetail }>(memoDetailQueryKey(detailMemoId, memoView))?.memo ?? null
     : null;
   const selectedMemo = memoQuery.data?.memo ?? cachedSelectedMemo;
+  const { recordRecentMemo, removeRecentMemo } = recentMemosStore;
+  const selectedMemoRecentTitle = selectedMemo && !selectedMemo.isDeleted ? selectedMemo.title ?? "" : null;
+  const selectedMemoIsLocal = selectedMemo ? isLocalMemoId(selectedMemo.id) : false;
+  // Record opened notes for the sidebar's Recent notes; titles stay current as they change.
+  useEffect(() => {
+    if (selectedMemo?.id && selectedMemoRecentTitle !== null && !selectedMemoIsLocal) {
+      recordRecentMemo({ id: selectedMemo.id, label: selectedMemoRecentTitle });
+    }
+  }, [recordRecentMemo, selectedMemo?.id, selectedMemoIsLocal, selectedMemoRecentTitle]);
   const selectedDiagram = parseDiagramDocument(selectedMemo?.contentMarkdown);
   const selectedTableNote = hasTableDocumentMarker(selectedMemo?.contentMarkdown);
   const selectedMemoDetached = Boolean(selectedMemo && detachedMemoIds.has(selectedMemo.id));
@@ -2282,6 +2295,15 @@ export const WorkspaceApp = ({
     });
   };
 
+  const { mutate: mutatePinMemos } = pinMemosMutation;
+  const setMemoPinned = useCallback((memoId: string, isPinned: boolean) => {
+    mutatePinMemos({ memoIds: [memoId], isPinned });
+  }, [mutatePinMemos]);
+  const sidebarShortcuts = useMemo<SidebarShortcutsContextValue>(
+    () => ({ ...sidebarShortcutsStore, ...recentMemosStore, setMemoPinned }),
+    [recentMemosStore, setMemoPinned, sidebarShortcutsStore],
+  );
+
   const handleToggleMemoPinned = (memo: MemoSummary) => {
     if (memoView === "trash") {
       return;
@@ -2662,10 +2684,14 @@ export const WorkspaceApp = ({
       cacheMemoDetail(queryClient, memo, "notebook");
       handleOpenPluginNote(memo.id, memo.notebookId);
     },
-    onError: () => setAppNoticeDialog({
-      title: t("memoList.openMemo"),
-      description: t("workspaceDialogs.openMemoFailed"),
-    }),
+    onError: (memoId, { missing }) => {
+      // A deleted or missing note leaves Recent notes; a network error keeps it.
+      if (missing) removeRecentMemo(memoId);
+      setAppNoticeDialog({
+        title: t("memoList.openMemo"),
+        description: t("workspaceDialogs.openMemoFailed"),
+      });
+    },
   });
 
   useEffect(() => pluginHost.setNavigationAdapter({ openNote: handleOpenPluginNote }), [handleOpenPluginNote, pluginHost]);
@@ -3404,6 +3430,7 @@ export const WorkspaceApp = ({
   const showMobileSettingsNav = visibleActivePane === "editor" && rightView === "settings";
 
   return (
+    <SidebarShortcutsContext.Provider value={sidebarShortcuts}>
     <WorkspaceMotionProvider>
       <div className="edgeever-workspace-shell flex h-[100dvh] overflow-hidden text-slate-950">
       <DesktopAttachmentWritebacks scope={localDataScope} />
@@ -3460,6 +3487,7 @@ export const WorkspaceApp = ({
                   authRequired={authRequired}
                   user={user}
                   selectedNotebookId={selectedNotebookId}
+                  selectedMemoId={selectedMemoId}
                   view={memoView}
                   canCreateMemo={canCreateMemo}
                   isCreatingMemo={createMemoMutation.isPending}
@@ -3490,6 +3518,8 @@ export const WorkspaceApp = ({
                   }}
                   onOpenAssets={handleOpenAssets}
                   onOpenTags={handleOpenTags}
+                  onSelectTag={handleSelectTag}
+                  onOpenMemo={(memoId) => void handleOpenLinkedMemo(memoId)}
                   onOpenTemplates={handleOpenTemplates}
                   pluginHost={pluginHost}
                   onOpenPluginManager={handleOpenPluginManager}
@@ -3603,6 +3633,7 @@ export const WorkspaceApp = ({
               }}
               onBackFromTrash={handleSelectAllMemos}
               onClearTag={handleSelectAllMemos}
+              onOpenMemoInNewWindow={noteWindowsAvailable && memoView !== "trash" ? handleOpenMemoInNewWindow : undefined}
               onOpenMemo={(memoId) => {
                 focusDetachedMemo(memoId);
                 clearPendingMemoSelection();
@@ -3951,6 +3982,7 @@ export const WorkspaceApp = ({
                       demoMode={demoMode}
                       onOpenExecutionCenter={handleOpenExecutionCenter}
                       memo={selectedMemo}
+                      onOpenNotebook={handleSelectNotebook}
                       repository={repository}
                       localDataScope={localDataScope}
                       pluginHost={pluginHost}
@@ -4213,6 +4245,7 @@ export const WorkspaceApp = ({
       )}
       </div>
     </WorkspaceMotionProvider>
+    </SidebarShortcutsContext.Provider>
   );
 };
 export default WorkspaceApp;

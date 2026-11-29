@@ -1,5 +1,5 @@
 import type { createEdgeEverClient } from "@edgeever/client";
-import { DEFAULT_MEMO_TITLE, type MemoDetail } from "@edgeever/shared";
+import { DEFAULT_MEMO_TITLE, markdownToDoc, type MemoDetail, type TiptapDoc } from "@edgeever/shared";
 import type { ImportIndex, ImportNotebook, ImportNote, ImportNoteResult, ImportReader, ImportRunResult, ImportIssue } from "@edgeever/shared/note-import/types";
 import { indexItems } from "../../../../../packages/shared/src/note-import/index-store";
 import { findImportReferences, rewriteImportMarkdown } from "../../../../../packages/shared/src/note-import/references";
@@ -127,13 +127,18 @@ export const executeNoteImport = async (input: {
         signal?.throwIfAborted();
         const references = doc.enml !== undefined ? findImportReferences(original).map(ref => ({ ...ref, resourceKey: note.resources.find(resource => `evernote-resource:${resource.hash}` === ref.href)?.key })) : note.references ?? [];
         const markdown = rewriteImportMarkdown(original, references, state.urls);
-        if (markdown !== current.contentMarkdown) {
+        // Parse here with this client's Markdown codec and send the document
+        // too, so rich tables, highlights and other structure are stored even
+        // when the server's codec is older than this client.
+        const contentJson: TiptapDoc = markdownToDoc(markdown);
+        const documentDiffers = JSON.stringify(contentJson) !== JSON.stringify(current.contentJson);
+        if (markdown !== current.contentMarkdown || documentDiffers) {
           const { editSession } = await client.createMemoEditSession(state.memo.id);
           if (editSession.baseRevision !== state.memo.revision || editSession.baseContentHash !== state.memo.contentHash) throw conflict();
           state.intendedMarkdown = markdown;
           await index.put("result", note.key, state);
           finalAttempted = true;
-          const updated = await client.updateMemo(state.memo.id, { contentMarkdown: markdown, expectedRevision: state.memo.revision, expectedContentHash: state.memo.contentHash, editSessionId: editSession.id, createdAt: state.memo.createdAt, updatedAt: state.memo.updatedAt });
+          const updated = await client.updateMemo(state.memo.id, { contentMarkdown: markdown, contentJson, expectedRevision: state.memo.revision, expectedContentHash: state.memo.contentHash, editSessionId: editSession.id, createdAt: state.memo.createdAt, updatedAt: state.memo.updatedAt });
           state.memo = memoBaseline(updated.memo);
         }
         state.complete = true; state.error = undefined; state.uncertain = false; state.intendedMarkdown = undefined;

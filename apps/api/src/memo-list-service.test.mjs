@@ -117,7 +117,9 @@ describe("memo list service", () => {
     });
     const orderQuery = firstDatabase.calls.find((call) => call.sql.includes("ORDER BY"));
 
-    expect(orderQuery.sql).toContain(`m.is_pinned DESC, ${titleExpression} DESC, m.updated_at DESC, m.id DESC`);
+    // Starred notes are not floated to the top.
+    expect(orderQuery.sql).toContain(`ORDER BY ${titleExpression} DESC, m.updated_at DESC, m.id DESC`);
+    expect(orderQuery.sql).not.toContain("m.is_pinned DESC");
     expect(orderQuery.sql).not.toContain(`${titleExpression} ASC`);
 
     const secondDatabase = createDatabase({ rows: [] });

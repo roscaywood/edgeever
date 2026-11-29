@@ -10,6 +10,8 @@ const staticHeaders = readFileSync(join(distDirectory, "_headers"), "utf8");
 assert.match(serviceWorker, /edgeever-resource-blobs/, "PWA must provide a runtime cache for resource bytes");
 assert.match(serviceWorker, /CacheFirst/, "PWA resource bytes must use a cache-first runtime strategy");
 assert.match(serviceWorker, /edgeever-app-shell/, "PWA navigation must use a dedicated app-shell runtime cache");
+assert.match(serviceWorker, /edgeever-app-assets/, "PWA must keep loaded app JS/CSS so a cold start works offline");
+assert.doesNotMatch(serviceWorker, /"\/mobile-edit\.html"/, "PWA must cache the phone editor page for offline editing");
 assert.match(serviceWorker, /edgeever-optional-pdf/, "PWA must cache the optional PDF runtime after first use");
 assert.match(serviceWorker, /edgeever-optional-locales/, "PWA must cache the Japanese catalog after first use");
 assert.match(serviceWorker, /NetworkFirst/, "PWA navigation must prefer the current deployment over cached HTML");
@@ -70,6 +72,8 @@ const boundedDeferredChunks = [
   // Notebook publishing, sharing and font feedback bring the deferred catalog
   // to ~563 KiB. Keep a bounded allowance without changing the preload budget.
   { pattern: /^i18n-(?:ja|zh-TW|es|de|fr|ru|pl)-.*\.js$/, maxBytes: 650 * 1024 },
+  // Evernote/HTML import converter (Turndown + rich tables); loaded only when importing.
+  { pattern: /^html-.*\.js$/, maxBytes: 650 * 1024 },
 ];
 const allowedLargeChunk = ({ name, size }) =>
   allowedLargeChunkPattern.test(name) ||

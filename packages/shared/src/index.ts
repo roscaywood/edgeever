@@ -1,5 +1,6 @@
 export * from "./content";
 export * from "./document-extensions";
+export * from "./highlight";
 export * from "./image-alignment";
 export * from "./companion";
 export * from "./companion-focus";

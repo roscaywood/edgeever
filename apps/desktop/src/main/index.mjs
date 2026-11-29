@@ -63,6 +63,7 @@ import {
   verifyDownloadedWindowsUpdate,
 } from "./windows-update-trust.mjs";
 import electronUpdater from "electron-updater";
+import { isDesktopAutoUpdateEnabled, readPackagedAutoUpdateSetting } from "./desktop-update-policy.mjs";
 import { createDesktopUpdateController } from "./desktop-update-controller.mjs";
 import { createUpdateDiagnostic } from "./update-diagnostics.mjs";
 import { createUpdateNetworkDiagnostics } from "./update-network-diagnostics.mjs";
@@ -1201,7 +1202,12 @@ const checkForDesktopUpdate = (reason, { force = false, throwOnError = false } =
 };
 
 const configureAutoUpdater = () => {
-  if (!app.isPackaged || process.env.EDGE_EVER_DISABLE_AUTO_UPDATE === "1") return;
+  // Personal builds made with `build:desktop:custom` opt out; see desktop-update-policy.mjs.
+  if (!isDesktopAutoUpdateEnabled({
+    isPackaged: app.isPackaged,
+    env: process.env,
+    packageAllowsUpdates: readPackagedAutoUpdateSetting(app.getAppPath()),
+  })) return;
   // Observe the exact session used by electron-updater, plus net.fetch metadata.
   // No setProxy, request headers, bodies, credentials or response bodies are collected.
   for (const [name, getSession] of [

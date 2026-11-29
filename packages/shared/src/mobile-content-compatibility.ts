@@ -57,6 +57,16 @@ export const NATIVE_EDITOR_MARK_TYPES = new Set<string>([
   UNSUPPORTED_MARK_TYPE,
 ]);
 
+/**
+ * Marks the Markdown codec understands. Highlight is kept out of the native
+ * editor list so installed mobile editors still round-trip it losslessly
+ * through the unsupported-mark fallback.
+ */
+const MARKDOWN_MARK_TYPES = new Set<string>([
+  ...NATIVE_EDITOR_MARK_TYPES,
+  "highlight",
+]);
+
 const MARKDOWN_EDITOR_NODE_TYPES = new Set<string>([
   ...NATIVE_EDITOR_NODE_TYPES,
   FILE_ATTACHMENT_NODE_TYPE,
@@ -311,7 +321,7 @@ export const projectNativeUnknownContentForMarkdown = (doc: TiptapDoc): TiptapDo
       const textNode = node;
       return {
         ...textNode,
-        marks: textNode.marks?.filter((mark) => NATIVE_EDITOR_MARK_TYPES.has(mark.type) && mark.type !== UNSUPPORTED_MARK_TYPE),
+        marks: textNode.marks?.filter((mark) => MARKDOWN_MARK_TYPES.has(mark.type) && mark.type !== UNSUPPORTED_MARK_TYPE),
       };
     }
     if (!MARKDOWN_EDITOR_NODE_TYPES.has(node.type) || FALLBACK_NODE_TYPES.has(node.type)) {

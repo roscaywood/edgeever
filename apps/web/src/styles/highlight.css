@@ -1,0 +1,38 @@
+/*
+ * Text highlight presets (`mark[data-color]`, see packages/shared/src/highlight.ts).
+ * Light tones match Evernote's pastel highlighters; dark tones are translucent so
+ * text keeps its own color and contrast. Custom colors carry an inline style.
+ */
+:root {
+  --edgeever-highlight-yellow: #fff1a1;
+  --edgeever-highlight-green: #c8f0d0;
+  --edgeever-highlight-blue: #c6e4ff;
+  --edgeever-highlight-pink: #ffd1e3;
+  --edgeever-highlight-purple: #e1d5ff;
+  --edgeever-highlight-orange: #ffdab3;
+}
+
+:root.dark {
+  --edgeever-highlight-yellow: rgb(250 204 21 / 0.34);
+  --edgeever-highlight-green: rgb(74 222 128 / 0.28);
+  --edgeever-highlight-blue: rgb(96 165 250 / 0.32);
+  --edgeever-highlight-pink: rgb(244 114 182 / 0.32);
+  --edgeever-highlight-purple: rgb(167 139 250 / 0.36);
+  --edgeever-highlight-orange: rgb(251 146 60 / 0.34);
+}
+
+:root :is(.ProseMirror, .markdown-content) mark {
+  background-color: var(--edgeever-highlight-yellow);
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+  font-weight: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+:root :is(.ProseMirror, .markdown-content) mark[data-color="green"] { background-color: var(--edgeever-highlight-green); }
+:root :is(.ProseMirror, .markdown-content) mark[data-color="blue"] { background-color: var(--edgeever-highlight-blue); }
+:root :is(.ProseMirror, .markdown-content) mark[data-color="pink"] { background-color: var(--edgeever-highlight-pink); }
+:root :is(.ProseMirror, .markdown-content) mark[data-color="purple"] { background-color: var(--edgeever-highlight-purple); }
+:root :is(.ProseMirror, .markdown-content) mark[data-color="orange"] { background-color: var(--edgeever-highlight-orange); }

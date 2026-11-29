@@ -118,11 +118,18 @@ describe("Markdown editor mode content preservation", () => {
     expect(result.contentJson.content[0].content[1].content[0].content[0].content[0].attrs.checked).toBe(true);
   });
 
-  test("flags table shape changes rather than silently discarding a rich cell", () => {
+  test("rich table cells are written losslessly, so structural edits apply without data loss", () => {
     const snapshot = createMarkdownModeSnapshot("memo-1", tableTaskListDocument);
-    const changedSource = snapshot.markdownSource.replace("| - [ ] 待办 |", "");
+    // Rich cells use the HTML-table form (see markdown-table.ts), not flattened GFM.
+    expect(snapshot.markdownSource).toContain("<table>");
+    expect(snapshot.hasRichOnlyTableCells).toBe(false);
+    const changedSource = snapshot.markdownSource.replace("- [ ] 待办", "- [ ] 待办\n- [x] 完成");
+    const result = analyzeMarkdownModeContent(snapshot, "memo-1", changedSource);
 
-    expect(analyzeMarkdownModeContent(snapshot, "memo-1", changedSource).hasUnsafeRichTableEdit).toBe(true);
+    expect(result.hasUnsafeRichTableEdit).toBe(false);
+    const taskList = result.contentJson.content[0].content[1].content[0].content[0];
+    expect(taskList.type).toBe("taskList");
+    expect(taskList.content.map((item) => item.attrs.checked)).toEqual([false, true]);
   });
 
   test("never reuses a snapshot belonging to another memo", () => {
@@ -130,7 +137,9 @@ describe("Markdown editor mode content preservation", () => {
     const resolved = resolveMarkdownModeContent(snapshot, "memo-2", snapshot.markdownSource);
 
     expect(isMarkdownSourceUnchanged(snapshot, "memo-2", snapshot.markdownSource)).toBe(false);
-    expect(resolved).not.toEqual(tableTaskListDocument);
+    // The other memo's JSON snapshot is not reused; the source is parsed afresh.
+    expect(resolved).not.toBe(snapshot.contentJson);
+    expect(resolved).toEqual(markdownToDoc(snapshot.markdownSource));
   });
 
   test("keeps extra blank lines that a JSON roundtrip would rewrite", () => {

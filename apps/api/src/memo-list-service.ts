@@ -211,12 +211,13 @@ export const listMemos = async (
 
   const getOrderBy = () => {
     if (includeTrash) return "m.deleted_at DESC, m.id DESC";
-    if (sort === "created-desc") return "m.is_pinned DESC, m.created_at DESC, m.id DESC";
+    // Starred notes are not floated to the top; lists follow the chosen order.
+    if (sort === "created-desc") return "m.created_at DESC, m.id DESC";
     if (isTitleSort(sort)) {
       const direction = sort === "title-desc" ? "DESC" : "ASC";
-      return `m.is_pinned DESC, ${titleSortExpression} ${direction}, m.updated_at DESC, m.id DESC`;
+      return `${titleSortExpression} ${direction}, m.updated_at DESC, m.id DESC`;
     }
-    return "m.is_pinned DESC, m.updated_at DESC, m.id DESC";
+    return "m.updated_at DESC, m.id DESC";
   };
 
   const cursorConditions = [...baseConditions];
@@ -226,17 +227,17 @@ export const listMemos = async (
       cursorConditions.push("(m.deleted_at < ? OR (m.deleted_at = ? AND m.id < ?))");
       cursorBinds.push(cursor.deletedAt ?? "", cursor.deletedAt ?? "", cursor.id);
     } else if (sort === "created-desc") {
-      cursorConditions.push("(m.is_pinned < ? OR (m.is_pinned = ? AND (m.created_at < ? OR (m.created_at = ? AND m.id < ?))))");
-      cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.createdAt ?? "", cursor.createdAt ?? "", cursor.id);
+      cursorConditions.push("(m.created_at < ? OR (m.created_at = ? AND m.id < ?))");
+      cursorBinds.push(cursor.createdAt ?? "", cursor.createdAt ?? "", cursor.id);
     } else if (isTitleSort(sort)) {
       const titleOperator = sort === "title-desc" ? "<" : ">";
       cursorConditions.push(
-        `(m.is_pinned < ? OR (m.is_pinned = ? AND (${titleSortExpression} ${titleOperator} ? OR (${titleSortExpression} = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))))`,
+        `(${titleSortExpression} ${titleOperator} ? OR (${titleSortExpression} = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))`,
       );
-      cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.title ?? "", cursor.title ?? "", cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
+      cursorBinds.push(cursor.title ?? "", cursor.title ?? "", cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
     } else {
-      cursorConditions.push("(m.is_pinned < ? OR (m.is_pinned = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))");
-      cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
+      cursorConditions.push("(m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))");
+      cursorBinds.push(cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
     }
   }
 

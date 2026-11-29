@@ -1413,9 +1413,9 @@ describe("memo sorting and filtering", () => {
   ];
   const ids = (items) => items.map((memo) => memo.id);
 
-  test("keeps pinned memos first and orders the rest by last update", () => {
-    expect(ids(sortMemos(memos, "updated-desc"))).toEqual(["pinned", "a2", "b", "a"]);
-    expect(ids(sortMemos(memos, "updated-desc", false))).toEqual(["a2", "b", "a", "pinned"]);
+  test("orders purely by last update by default; starred notes are not floated", () => {
+    expect(ids(sortMemos(memos, "updated-desc"))).toEqual(["a2", "b", "a", "pinned"]);
+    expect(ids(sortMemos(memos, "updated-desc", true))).toEqual(["pinned", "a2", "b", "a"]);
   });
 
   test("orders by creation date", () => {

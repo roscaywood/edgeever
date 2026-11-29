@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
@@ -5,10 +6,13 @@ export function SelectionAiActions({
   onExplain,
   onTranslate,
   onAsk,
+  leading,
 }: {
   onExplain: () => void;
   onTranslate: () => void;
   onAsk: () => void;
+  /** Formatting shortcuts shown before the AI actions (e.g. quick highlight). */
+  leading?: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
@@ -19,6 +23,12 @@ export function SelectionAiActions({
       data-selection-ai-menu=""
       onMouseDown={(event) => event.preventDefault()}
     >
+      {leading ? (
+        <>
+          {leading}
+          <span className="mx-0.5 h-5 w-px shrink-0 bg-slate-200" aria-hidden="true" />
+        </>
+      ) : null}
       <Button
         type="button"
         size="sm"

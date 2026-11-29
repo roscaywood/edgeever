@@ -41,6 +41,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { NotebookTreeItem } from "./NotebookTreeItem";
+import { SidebarShortcutsRailMenu, SidebarShortcutsSection } from "./SidebarShortcutsSection";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useShowDescendantNotesPreference } from "@/lib/descendant-notes-preference";
@@ -477,6 +478,7 @@ export const NotebookPane = ({
   user,
   view,
   selectedNotebookId,
+  selectedMemoId = null,
   onSelect,
   onCreateNotebook,
   onRenameNotebook,
@@ -486,6 +488,8 @@ export const NotebookPane = ({
   onMoveMemos,
   onBackToList,
   onOpenTags,
+  onSelectTag,
+  onOpenMemo,
   onOpenAssets,
   onOpenTemplates,
   pluginHost,
@@ -512,6 +516,7 @@ export const NotebookPane = ({
   user: AuthUser | null;
   view: string;
   selectedNotebookId: string | null;
+  selectedMemoId?: string | null;
   onSelect: (notebookId: string) => void;
   onCreateNotebook: (parentId?: string | null) => void;
   onRenameNotebook: (notebook: Notebook) => void;
@@ -521,6 +526,8 @@ export const NotebookPane = ({
   onMoveMemos: (memoIds: string[], targetNotebookId: string) => void;
   onBackToList: () => void;
   onOpenTags: () => void;
+  onSelectTag?: (tag: string) => void;
+  onOpenMemo?: (memoId: string) => void;
   onOpenAssets: () => void;
   onOpenTemplates: () => void;
   pluginHost: EdgeEverPluginHost;
@@ -810,6 +817,18 @@ export const NotebookPane = ({
           )}
         </nav>
 
+        <SidebarShortcutsSection
+          repository={repository}
+          selectedMemoId={selectedMemoId}
+          notebooks={notebooks}
+          notebooksLoaded={notebooksQuery.isSuccess}
+          selectedNotebookId={selectedNotebookId}
+          view={view}
+          onSelectNotebook={onSelect}
+          onSelectTag={onSelectTag}
+          onOpenMemo={onOpenMemo}
+        />
+
         <div className="group mb-2 flex items-center justify-between gap-2">
           <SidebarSectionLabel
             icon={<NotebookIcon className="h-4 w-4" />}
@@ -941,6 +960,14 @@ export const NotebookPane = ({
                 icon={<LayoutList className="h-4 w-4" />}
                 label={t("notebookPane.allMemos")}
                 onClick={onBackToList}
+              />
+              <SidebarShortcutsRailMenu
+                repository={repository}
+                notebooks={notebooks}
+                notebooksLoaded={notebooksQuery.isSuccess}
+                onSelectNotebook={onSelect}
+                onSelectTag={onSelectTag}
+                onOpenMemo={onOpenMemo}
               />
               <SidebarRailButton
                 active={view === "notebook" && selectedNotebookId !== null}

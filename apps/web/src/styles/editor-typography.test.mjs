@@ -93,7 +93,8 @@ describe("editor typography contract", () => {
     expect(prose).toMatch(/ul\[data-type="taskList"\] li\[data-checked\] > label input/);
     expect(prose).toMatch(/\.ProseMirror pre code/);
     expect(prose).toMatch(/background:\s*var\(--note-palette-accent\)/);
-    expect(prose).toMatch(/background:\s*#f9fafb/);
+    // Table rows are not striped gray (custom build: no gray table shading).
+    expect(prose).not.toMatch(/background:\s*#f9fafb/);
     const globals = readStyle("./globals.css");
     expect(declarationsForSelector(globals, ".ProseMirror :not(pre) > code")).toContain("color: #1f2937;");
     expect(declarationsForSelector(globals, ".ProseMirror :not(pre) > code")).toContain("background: #f3f4f6;");
