@@ -11,7 +11,8 @@ assert.match(serviceWorker, /edgeever-resource-blobs/, "PWA must provide a runti
 assert.match(serviceWorker, /CacheFirst/, "PWA resource bytes must use a cache-first runtime strategy");
 assert.match(serviceWorker, /edgeever-app-shell/, "PWA navigation must use a dedicated app-shell runtime cache");
 assert.match(serviceWorker, /edgeever-app-assets/, "PWA must keep loaded app JS/CSS so a cold start works offline");
-assert.doesNotMatch(serviceWorker, /"\/mobile-edit\.html"/, "PWA must cache the phone editor page for offline editing");
+assert.match(serviceWorker, /"\/mobile-edit\.html"!==\w+\.pathname/, "PWA must cache the phone editor page (also when warmed by fetch) for offline editing");
+assert.doesNotMatch(serviceWorker, /\["\/mobile-edit\.html"/, "Phone editor page must not be excluded from the app-shell cache");
 assert.match(serviceWorker, /edgeever-optional-pdf/, "PWA must cache the optional PDF runtime after first use");
 assert.match(serviceWorker, /edgeever-optional-locales/, "PWA must cache the Japanese catalog after first use");
 assert.match(serviceWorker, /NetworkFirst/, "PWA navigation must prefer the current deployment over cached HTML");

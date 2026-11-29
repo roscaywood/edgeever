@@ -54,6 +54,7 @@ import { preserveEmptyListIndentOnBackspace, wrapIndentedParagraphInList } from 
 import { ThemeBlock } from "./ThemeBlock";
 import { EditorTagPicker } from "./EditorTagPicker";
 import { listLocalTags } from "@/lib/local-mirror";
+import { createLocalEditSession } from "@/components/editor/editor-pane-helpers";
 
 const ProtectedExternalImage = Image.extend({
   addPasteRules() {
@@ -782,7 +783,15 @@ export const MobileStandaloneTiptapEditor = ({
             method: "POST",
             body: JSON.stringify({}),
           }),
-        ]);
+        ]).catch(async (requestError: unknown) => {
+          // Offline: edit the copy saved on this device; saves queue and sync later.
+          const localMemo = shouldQueueMemoSaveError(requestError)
+            ? await localDb.memos.filter((candidate) => candidate.id === memoId).first()
+            : undefined;
+          if (!localMemo) throw requestError;
+          const { scope: _scope, ...memo } = localMemo;
+          return [{ memo }, { editSession: createLocalEditSession(memo) }] as const;
+        });
         if (cancelled) {
           return;
         }

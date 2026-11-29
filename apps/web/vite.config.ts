@@ -198,7 +198,8 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: ({ request, url }) =>
-              request.mode === "navigate" &&
+              // The phone editor page is also fetched in the background (offline-warmup.ts).
+              (request.mode === "navigate" || url.pathname === "/mobile-edit.html") &&
               // Share HTML includes the note. Leave it out of the shared navigation cache.
               !/^\/(?:share|s)\//.test(url.pathname) &&
               !["/note-print.html", "/tiptap-ime-test.html"].includes(url.pathname),

@@ -94,6 +94,11 @@ const registerProductionServiceWorker = () => {
         }
       };
 
+      // After startup settles, cache what offline note creation/editing needs.
+      window.setTimeout(() => {
+        void import("./lib/offline-warmup").then(({ warmOfflineEditing }) => warmOfflineEditing()).catch(() => undefined);
+      }, 8_000);
+
       const updateInterval = window.setInterval(checkForUpdate, PWA_UPDATE_CHECK_INTERVAL_MS);
       window.addEventListener("beforeunload", () => window.clearInterval(updateInterval), { once: true });
       document.addEventListener("visibilitychange", checkForUpdate);
