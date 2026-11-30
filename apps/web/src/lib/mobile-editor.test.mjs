@@ -20,4 +20,12 @@ describe("standalone mobile editor handoff", () => {
       desktopRuntime: true,
     })).toBe(false);
   });
+
+  test("creates phone notes locally while offline", () => {
+    expect(requiresRemoteMemoForStandaloneMobileEditor({
+      mobileViewport: true,
+      desktopRuntime: false,
+      offline: true,
+    })).toBe(false);
+  });
 });

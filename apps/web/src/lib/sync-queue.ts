@@ -119,6 +119,21 @@ export const putMemoUpdateQueueItem = async (payload: MemoUpdateSyncPayload, sco
 export const queueMemoUpdate = async (payload: MemoUpdateSyncPayload, scope?: string) =>
   localDb.transaction("rw", localDb.syncQueue, () => putMemoUpdateQueueItem(payload, scope));
 
+/**
+ * Fold an edit of a note that is still waiting to be created into its queued
+ * create, so the first upload carries the text. False once the create synced.
+ */
+export const updateQueuedMemoCreate = (
+  temporaryId: string,
+  edit: Pick<MemoCreateSyncPayload, "title" | "contentJson" | "contentMarkdown" | "tags">,
+) => localDb.transaction("rw", localDb.syncQueue, async () => {
+  const item = await localDb.syncQueue.get(getMemoCreateQueueId(temporaryId));
+  if (!item || item.kind !== "memo.create" || (item.status !== "pending" && item.status !== "error")) return false;
+  const payload = { ...(item.payload as MemoCreateSyncPayload), ...edit, updatedAt: new Date().toISOString() };
+  await localDb.syncQueue.update(item.id, { payload, updatedAt: payload.updatedAt });
+  return true;
+});
+
 export const queueMemoCreate = async (scope: string, payload: MemoCreateSyncPayload) => {
   const id = getMemoCreateQueueId(payload.temporaryId);
   const now = new Date().toISOString();

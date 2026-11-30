@@ -448,17 +448,47 @@ export const createNoteImportClient = (signal: AbortSignal, accountId: string | 
   });
 };
 
-/** Keep an established desktop account usable when its server is unavailable. */
+// Web/PWA: last signed-in session (no token; the cookie stays the credential),
+// so the workspace opens from local data when offline.
+const WEB_OFFLINE_SESSION_KEY = "edgeever.web.offlineSession";
+const isDesktopRuntime = () => typeof window !== "undefined" && Boolean(window.edgeeverDesktop?.isAvailable);
+
+const readWebOfflineSession = (): AuthSession | null => {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(WEB_OFFLINE_SESSION_KEY) ?? "null") as AuthSession | null;
+    return parsed && typeof parsed === "object" && "authenticated" in parsed ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeWebOfflineSession = (session: AuthSession) => {
+  try {
+    if (session.authenticated) {
+      const { sessionToken: _token, ...stored } = session;
+      window.localStorage.setItem(WEB_OFFLINE_SESSION_KEY, JSON.stringify(stored));
+    } else {
+      window.localStorage.removeItem(WEB_OFFLINE_SESSION_KEY);
+    }
+  } catch {
+    // Storage unavailable: offline start falls back to the sign-in screen.
+  }
+};
+
+/** Keep an established account usable when its server is unavailable. */
 export const getWorkspaceSession = async (): Promise<AuthSession> => {
   const baseUrl = getConfiguredDesktopApiBaseUrl();
   const token = getDesktopSessionToken();
+  const desktop = isDesktopRuntime();
   try {
     const session = await api.getSession();
-    if (session.authenticated) await cacheDesktopSession(session);
+    if (!desktop) {
+      if (typeof window !== "undefined") writeWebOfflineSession(session);
+    } else if (session.authenticated) await cacheDesktopSession(session);
     else clearCachedDesktopSession();
     return session;
   } catch (error) {
-    const cached = getCachedDesktopSession();
+    const cached = desktop ? getCachedDesktopSession() : typeof window !== "undefined" ? readWebOfflineSession() : null;
     // Let the session query finish normally on an explicit rejection instead
     // of clearing the very query that is resolving it.
     if (error instanceof ApiRequestError && error.status === 401

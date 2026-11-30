@@ -1,4 +1,5 @@
 import { getAppEntryPath, getAppPagePath } from "@/lib/app-page-path";
+import { isBrowserOffline } from "@/lib/network-status";
 
 export const STANDALONE_MOBILE_EDITOR_PATH = getAppPagePath("mobile-edit.html", import.meta.env.BASE_URL);
 export const MOBILE_EDITOR_RETURN_PARAM = "mobileEditorReturn";
@@ -61,13 +62,16 @@ export type MobileEditorReturnPreview = {
 
 // The standalone web editor opens in a separate document and creates a server
 // edit session immediately, so it must never receive a local-first temporary ID.
+// Offline the phone editor opens the local copy, so notes are created locally and sync later.
 export const requiresRemoteMemoForStandaloneMobileEditor = ({
   mobileViewport,
   desktopRuntime,
+  offline = isBrowserOffline(),
 }: {
   mobileViewport: boolean;
   desktopRuntime: boolean;
-}) => mobileViewport && !desktopRuntime;
+  offline?: boolean;
+}) => mobileViewport && !desktopRuntime && !offline;
 
 export const getStandaloneMobileEditorReturnPath = (memoId: string) => {
   const params = new URLSearchParams({

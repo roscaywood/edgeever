@@ -207,6 +207,7 @@ export default defineConfig({
             options: {
               cacheName: "edgeever-app-shell",
               networkTimeoutSeconds: 5,
+              matchOptions: { ignoreVary: true },
               cacheableResponse: {
                 statuses: [0, 200],
               },
@@ -216,6 +217,8 @@ export default defineConfig({
             urlPattern: ({ url }) => /^\/api\/v1\/resources\/[^/]+\/blob$/.test(url.pathname),
             handler: "CacheFirst",
             options: {
+              // Hashed files never change; "Vary: Origin" (script tags send it, fetch() does not) must not miss offline.
+              matchOptions: { ignoreVary: true },
               cacheName: "edgeever-resource-blobs",
               cacheableResponse: {
                 statuses: [0, 200],
@@ -230,6 +233,8 @@ export default defineConfig({
             urlPattern: ({ url }) => /\/assets\/i18n-(?:en-US|ja|pl|ru|zh-TW|es|de|fr)-/.test(url.pathname),
             handler: "CacheFirst",
             options: {
+              // Hashed files never change; "Vary: Origin" (script tags send it, fetch() does not) must not miss offline.
+              matchOptions: { ignoreVary: true },
               cacheName: "edgeever-optional-locales",
               expiration: {
                 maxEntries: 8,
@@ -241,6 +246,8 @@ export default defineConfig({
             urlPattern: ({ url }) => /\/assets\/(?:.*beautiful-mermaid|vendor-mermaid|.*mermaid\.core|.*Diagram-|vendor-x6|vendor-codemirror)/.test(url.pathname),
             handler: "CacheFirst",
             options: {
+              // Hashed files never change; "Vary: Origin" (script tags send it, fetch() does not) must not miss offline.
+              matchOptions: { ignoreVary: true },
               cacheName: "edgeever-optional-diagrams",
               expiration: {
                 maxEntries: 120,
@@ -252,6 +259,8 @@ export default defineConfig({
             urlPattern: ({ url }) => /\/assets\/(?:vendor~pdf-|pdf\.worker\.min-)/.test(url.pathname),
             handler: "CacheFirst",
             options: {
+              // Hashed files never change; "Vary: Origin" (script tags send it, fetch() does not) must not miss offline.
+              matchOptions: { ignoreVary: true },
               cacheName: "edgeever-optional-pdf",
               expiration: {
                 maxEntries: 4,
@@ -265,6 +274,8 @@ export default defineConfig({
             urlPattern: ({ url }) => url.origin === self.location.origin && /^\/assets\/.+\.(?:js|css)$/.test(url.pathname),
             handler: "CacheFirst",
             options: {
+              // Hashed files never change; "Vary: Origin" (script tags send it, fetch() does not) must not miss offline.
+              matchOptions: { ignoreVary: true },
               cacheName: "edgeever-app-assets",
               cacheableResponse: { statuses: [200] },
               expiration: {

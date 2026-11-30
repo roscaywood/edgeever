@@ -48,12 +48,13 @@ import {
   type MobileEditorMemoResponse,
   type MobileEditorSaveState,
 } from "@/lib/mobile-editor-standalone";
-import { getMemoUpdateQueueId, isMemoUpdateAlreadyApplied, queueMemoUpdate, shouldQueueMemoSaveError } from "@/lib/sync-queue";
+import { getMemoUpdateQueueId, isMemoUpdateAlreadyApplied, queueMemoUpdate, shouldQueueMemoSaveError, updateQueuedMemoCreate } from "@/lib/sync-queue";
 import { createMarkdownImagePasteRule } from "@/lib/markdown-image-paste";
 import { preserveEmptyListIndentOnBackspace, wrapIndentedParagraphInList } from "@/lib/editor-shortcuts";
 import { ThemeBlock } from "./ThemeBlock";
 import { EditorTagPicker } from "./EditorTagPicker";
-import { listLocalTags } from "@/lib/local-mirror";
+import { isLocalMemoId, listLocalTags } from "@/lib/local-mirror";
+import { isBrowserOffline } from "@/lib/network-status";
 import { createLocalEditSession } from "@/components/editor/editor-pane-helpers";
 
 const ProtectedExternalImage = Image.extend({
@@ -96,6 +97,18 @@ export const MobileStandaloneTiptapEditor = ({
   const [memo, setMemo] = useState<MemoDetail | null>(null);
   const memoRef = useRef<MemoDetail | null>(null);
   const editSessionRef = useRef<MemoEditSession | null>(null);
+  const localScopeRef = useRef<string | undefined>(undefined);
+  // Offline/queued save: a note not yet on the server gets the edit folded into its queued create.
+  const queueLocalNoteEdit = useCallback(async (memoId: string, payload: Omit<MemoUpdateSyncPayload, "memoId">) => {
+    const contentJson = payload.contentJson as TiptapDoc;
+    const folded = isLocalMemoId(memoId) && await updateQueuedMemoCreate(memoId, {
+      title: payload.title,
+      contentJson,
+      contentMarkdown: docToMarkdown(contentJson),
+      tags: payload.tags,
+    });
+    if (!folded) await queueMemoUpdate({ memoId, ...payload }, localScopeRef.current);
+  }, []);
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
   const [notebookUpdatePending, setNotebookUpdatePending] = useState(false);
   const [notebookSheetOpen, setNotebookSheetOpen] = useState(false);
@@ -359,6 +372,15 @@ export const MobileStandaloneTiptapEditor = ({
     const body = JSON.stringify(payload);
     const snapshot = currentSnapshot();
 
+    // Offline (or opened offline, so no server edit session yet) a beacon is
+    // silently dropped; keep the queued retry for the sync worker instead.
+    if (isBrowserOffline() || isLocalMemoId(currentMemo.id) || editSessionRef.current?.id.startsWith("local-edit:")) {
+      persistLocalDraft();
+      void queueLocalNoteEdit(currentMemo.id, payload);
+      setSaveStateStable("local-draft");
+      return true;
+    }
+
     // A direct save supersedes an older retry for this memo. The local draft remains
     // durable until the server response is confirmed, so removing the retry cannot
     // lose the user's latest text even if the page is suspended immediately after.
@@ -382,7 +404,7 @@ export const MobileStandaloneTiptapEditor = ({
       .catch((saveError) => {
         persistLocalDraft();
         if (shouldQueueMemoSaveError(saveError)) {
-          void queueMemoUpdate({ memoId: currentMemo.id, ...payload });
+          void queueMemoUpdate({ memoId: currentMemo.id, ...payload }, localScopeRef.current);
         }
         setSaveStateStable("local-draft");
       });
@@ -455,7 +477,23 @@ export const MobileStandaloneTiptapEditor = ({
       try {
         payload = buildSavePayload(currentMemo);
         await localDb.syncQueue.delete(getMemoUpdateQueueId(currentMemo.id)).catch(() => undefined);
+        if (isLocalMemoId(currentMemo.id)) {
+          // Not on the server yet: the queued create carries the text.
+          await queueLocalNoteEdit(currentMemo.id, payload);
+          setSaveStateStable("local-draft");
+          return true;
+        }
         currentSavePromiseRef.current = (async () => {
+          if (editSessionRef.current?.id.startsWith("local-edit:")) {
+            // Opened offline: get a real edit session. The payload keeps the
+            // offline base revision, so a newer server version still conflicts.
+            const { editSession } = await requestMobileEditorJson<{ editSession: MemoEditSession }>(
+              `/api/v1/memos/${encodeURIComponent(currentMemo.id)}/edit-sessions`,
+              { method: "POST", body: JSON.stringify({}) },
+            );
+            editSessionRef.current = editSession;
+            payload = { ...payload!, editSessionId: editSession.id };
+          }
           const data = await requestMobileEditorJson<MobileEditorMemoResponse>(`/api/v1/memos/${encodeURIComponent(currentMemo.id)}`, {
             method: "PATCH",
             keepalive,
@@ -470,7 +508,7 @@ export const MobileStandaloneTiptapEditor = ({
       } catch (saveError) {
         persistLocalDraft();
         if (payload && shouldQueueMemoSaveError(saveError)) {
-          await queueMemoUpdate({ memoId: currentMemo.id, ...payload });
+          await queueLocalNoteEdit(currentMemo.id, payload);
           setError(null);
           setSaveStateStable("local-draft");
           return true;
@@ -785,10 +823,12 @@ export const MobileStandaloneTiptapEditor = ({
           }),
         ]).catch(async (requestError: unknown) => {
           // Offline: edit the copy saved on this device; saves queue and sync later.
-          const localMemo = shouldQueueMemoSaveError(requestError)
+          const localMemo = shouldQueueMemoSaveError(requestError) || isLocalMemoId(memoId)
             ? await localDb.memos.filter((candidate) => candidate.id === memoId).first()
             : undefined;
           if (!localMemo) throw requestError;
+          // Queued edits need the account scope so they follow the note's id after its create syncs.
+          localScopeRef.current = localMemo.scope;
           const { scope: _scope, ...memo } = localMemo;
           return [{ memo }, { editSession: createLocalEditSession(memo) }] as const;
         });
