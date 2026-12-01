@@ -96,6 +96,15 @@ const columnWidths = (table: Element) => Array.from(table.querySelectorAll("col"
     return match ? Math.round(Number(match[1])) : 0;
   });
 
+// Evernote widths can add up to more than the editor is wide, which hides the
+// last column border off screen. Scale them down to fit this width.
+export const MAX_IMPORT_TABLE_WIDTH = 680;
+export const fitImportColumnWidths = (widths: number[], max = MAX_IMPORT_TABLE_WIDTH) => {
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  if (total <= max) return widths;
+  return widths.map(width => (width > 0 ? Math.max(48, Math.floor(width * max / total)) : width));
+};
+
 /** Tables GFM cannot express: block content or several lines in a cell, spans, widths. */
 export const isRichImportTable = (table: Element) => {
   // Evernote writes widths on every table; only resized (unequal) columns are worth keeping.
@@ -111,7 +120,7 @@ export const isRichImportTable = (table: Element) => {
 };
 
 export const richImportTableMarkdown = (table: Element, toMarkdown: (html: string) => string) => {
-  const widths = columnWidths(table);
+  const widths = fitImportColumnWidths(columnWidths(table));
   const lines = ["<table>"];
   for (const row of directRows(table)) {
     lines.push("<tr>");

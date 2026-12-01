@@ -56,6 +56,13 @@ try {
   await online.waitForTimeout(15_000);
   assert.ok(await online.evaluate(() => Boolean(navigator.serviceWorker.controller)), "service worker controls the page");
 
+  // A copy stored by an older version: the redirected editor page.
+  assert.ok(await online.evaluate(async () => {
+    const response = await fetch("/mobile-edit.html");
+    await (await caches.open("edgeever-app-shell")).put("/mobile-edit.html", response);
+    return response.redirected;
+  }), "stale redirected editor page is planted");
+
   await context.setOffline(true);
 
   // Cold start offline shows the note list, not the error screen.

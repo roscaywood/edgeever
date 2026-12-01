@@ -245,6 +245,15 @@ export default defineConfig({
                     headers: response.headers,
                   });
                 },
+                // Copies stored by older versions may still be redirected ones.
+                cachedResponseWillBeUsed: async ({ cachedResponse }) => {
+                  if (!cachedResponse?.redirected) return cachedResponse;
+                  return new Response(await cachedResponse.blob(), {
+                    status: cachedResponse.status,
+                    statusText: cachedResponse.statusText,
+                    headers: cachedResponse.headers,
+                  });
+                },
               }],
             },
           },

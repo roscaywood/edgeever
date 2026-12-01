@@ -143,3 +143,29 @@ test("PDF export defaults to 0.5 in margins and lets the user change them", asyn
     await page.request.delete(`/api/v1/memos/${memo.id}?permanent=1`);
   }
 });
+
+test("a table saved wider than the editor shrinks to fit so its last border can be dragged", async ({ page }) => {
+  const cell = (text: string, width: number) => ({ type: "tableCell", attrs: { colspan: 1, rowspan: 1, colwidth: [width] }, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  const contentJson = { type: "doc", content: [{ type: "table", content: [{ type: "tableRow", content: [cell("wide A", 900), cell("wide B", 900)] }] }] };
+  const notebooks = await (await page.request.get("/api/v1/notebooks")).json() as { notebooks: Array<{ id: string }> };
+  const title = `Wide table ${Date.now()}`;
+  const { memo } = await (await page.request.post("/api/v1/memos", { data: { notebookId: notebooks.notebooks[0]!.id, title, contentMarkdown: "wide", contentJson } })).json() as { memo: { id: string } };
+  try {
+    await page.goto("/");
+    await page.getByRole("button", { name: "All notes", exact: true }).click();
+    await page.getByPlaceholder("Search notes").fill(title);
+    await page.locator(`[data-memo-id="${memo.id}"]`).locator("button").first().click();
+    const editor = page.locator(".ProseMirror[contenteditable='true']");
+    await expect(editor).toBeEditable();
+    const wrapper = editor.locator(".tableWrapper").first();
+    await expect.poll(() => wrapper.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(2);
+    const last = (await editor.locator("td").last().boundingBox())!;
+    const x = last.x + last.width - 2, y = last.y + last.height / 2;
+    await page.mouse.move(x - 20, y);
+    await page.mouse.move(x, y, { steps: 5 });
+    await expect(editor).toHaveClass(/resize-cursor/);
+  } finally {
+    await page.request.delete(`/api/v1/memos/${memo.id}`);
+    await page.request.delete(`/api/v1/memos/${memo.id}?permanent=1`);
+  }
+});

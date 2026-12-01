@@ -125,6 +125,8 @@ export const MobileStandaloneTiptapEditor = ({
   const dirtyRef = useRef(false);
   const leavingRef = useRef(false);
   const savingRef = useRef(false);
+  // A save asked for while another was running; run it when that one ends.
+  const resaveRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
   const initialFocusTimerRef = useRef<number | null>(null);
   const currentSavePromiseRef = useRef<Promise<boolean> | null>(null);
@@ -455,6 +457,7 @@ export const MobileStandaloneTiptapEditor = ({
       }
 
       if (savingRef.current) {
+        resaveRef.current = true;
         return currentSavePromiseRef.current ?? false;
       }
 
@@ -520,6 +523,11 @@ export const MobileStandaloneTiptapEditor = ({
       } finally {
         savingRef.current = false;
         currentSavePromiseRef.current = null;
+        if (resaveRef.current) {
+          resaveRef.current = false;
+          // Text typed during that save would otherwise never be saved.
+          void saveNowRef.current();
+        }
       }
     },
     [applySavedMemo, buildSavePayload, currentSnapshot, persistLocalDraft, setSaveStateStable]

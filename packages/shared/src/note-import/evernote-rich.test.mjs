@@ -11,6 +11,15 @@ const find = (node, type, found = []) => {
 };
 
 describe("Evernote import keeps rich formatting", () => {
+  test("imported tables wider than the editor are scaled down to fit", () => {
+    const doc = importDoc(`<table><colgroup><col style="width: 300px;" /><col style="width: 825px;" /></colgroup><tbody>
+      <tr><td><div>A</div></td><td><div>B</div></td></tr></tbody></table>`);
+    const [table] = find(doc, "table");
+    const widths = table.content[0].content.map((cell) => cell.attrs?.colwidth?.[0]);
+    expect(widths).toEqual([181, 498]);
+    expect(widths[0] + widths[1]).toBeLessThanOrEqual(680);
+  });
+
   test("tables with lists in cells and resized columns become real tables", () => {
     const doc = importDoc(`<div><b>NOV 16-22</b></div>
       <table><colgroup><col style="width: 138px;" /><col style="width: 327px;" /></colgroup><tbody>
