@@ -30,45 +30,6 @@ export function freezeColumnWidths(table: PMNode, measured: number[]) {
   return changes;
 }
 
-/**
- * Scale every saved column width by `factor` (min 48px). Returns cell
- * position (relative to the table start) and new colwidth per changed cell.
- */
-export function scaleColumnWidths(table: PMNode, factor: number) {
-  const changes: Array<{ pos: number; colwidth: number[] }> = [];
-  table.descendants((node, pos) => {
-    if (node.type.spec.tableRole !== "cell" && node.type.spec.tableRole !== "header_cell") return true;
-    const current: Array<number | null> | null = node.attrs.colwidth;
-    if (current?.some((w) => w && w > 0)) {
-      changes.push({ pos, colwidth: current.map((w) => (w && w > 0 ? Math.max(48, Math.floor(w * factor)) : (w as number))) });
-    }
-    return false;
-  });
-  return changes;
-}
-
-// Tables saved wider than the editor (e.g. Evernote imports) hide their last
-// column border in the box's scroll area, so it cannot be dragged. Shrink
-// them to fit once, when the note is editable.
-function fitWideTables(view: EditorView) {
-  if (!view.editable) return;
-  const tr = view.state.tr;
-  view.state.doc.descendants((node, pos) => {
-    if (node.type.spec.tableRole !== "table") return true;
-    const dom = view.nodeDOM(pos);
-    const wrapper = dom instanceof HTMLElement ? (dom.classList.contains("tableWrapper") ? dom : dom.closest(".tableWrapper")) : null;
-    const table = wrapper?.querySelector("table");
-    if (wrapper instanceof HTMLElement && table && table.offsetWidth > wrapper.clientWidth + 2 && wrapper.clientWidth > 0) {
-      for (const { pos: cellPos, colwidth } of scaleColumnWidths(node, wrapper.clientWidth / table.offsetWidth)) {
-        const cell = node.nodeAt(cellPos)!;
-        tr.setNodeMarkup(pos + 1 + cellPos, undefined, { ...cell.attrs, colwidth });
-      }
-    }
-    return false;
-  });
-  if (tr.docChanged) view.dispatch(tr.setMeta("addToHistory", false));
-}
-
 // Before a column drag starts, lock all other columns at their current
 // width. Otherwise unresized columns keep stretching the table to full
 // width, so shrinking the last column only widens the others.
@@ -119,25 +80,6 @@ export const TableColumnResizing = Extension.create({
     return [
       // Listed first so its mousedown runs before columnResizing reads the widths.
       new Plugin({
-        view(view) {
-          let frame = 0;
-          let wasEditable = false;
-          const check = () => {
-            cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => fitWideTables(view));
-          };
-          return {
-            update(updated, previous) {
-              // When the note becomes editable and after document changes (once per frame).
-              const becameEditable = updated.editable && !wasEditable;
-              wasEditable = updated.editable;
-              if (becameEditable || updated.state.doc !== previous.doc) check();
-            },
-            destroy() {
-              cancelAnimationFrame(frame);
-            },
-          };
-        },
         props: {
           handleDOMEvents: {
             mousedown(view, event) {

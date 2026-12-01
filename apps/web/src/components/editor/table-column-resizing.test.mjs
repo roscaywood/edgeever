@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { getSchema } from "@tiptap/core";
 import { createEdgeEverDocumentExtensions } from "@edgeever/shared";
 import { createEdgeEverMathematics } from "@edgeever/shared/mathematics";
-import { freezeColumnWidths, scaleColumnWidths } from "./table-column-resizing.ts";
+import { freezeColumnWidths } from "./table-column-resizing.ts";
 
 const schema = getSchema(createEdgeEverDocumentExtensions({ mathematics: createEdgeEverMathematics() }));
 const cell = (colwidth, colspan = 1) =>
@@ -24,9 +24,3 @@ describe("freezeColumnWidths", () => {
   });
 });
 
-describe("scaleColumnWidths", () => {
-  test("scales saved widths, keeps a 48px minimum and skips unsized cells", () => {
-    const t = table([cell([600]), cell([60]), cell(null)]);
-    expect(scaleColumnWidths(t, 0.5).map((c) => c.colwidth)).toEqual([[300], [48]]);
-  });
-});

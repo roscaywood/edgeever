@@ -144,7 +144,7 @@ test("PDF export defaults to 0.5 in margins and lets the user change them", asyn
   }
 });
 
-test("a table saved wider than the editor shrinks to fit so its last border can be dragged", async ({ page }) => {
+test("a table saved wider than the editor keeps its widths and its last border can be dragged after scrolling", async ({ page }) => {
   const cell = (text: string, width: number) => ({ type: "tableCell", attrs: { colspan: 1, rowspan: 1, colwidth: [width] }, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
   const contentJson = { type: "doc", content: [{ type: "table", content: [{ type: "tableRow", content: [cell("wide A", 900), cell("wide B", 900)] }] }] };
   const notebooks = await (await page.request.get("/api/v1/notebooks")).json() as { notebooks: Array<{ id: string }> };
@@ -158,12 +158,24 @@ test("a table saved wider than the editor shrinks to fit so its last border can 
     const editor = page.locator(".ProseMirror[contenteditable='true']");
     await expect(editor).toBeEditable();
     const wrapper = editor.locator(".tableWrapper").first();
-    await expect.poll(() => wrapper.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(2);
+    // Not auto-shrunk: the box scrolls instead.
+    await page.waitForTimeout(300);
+    expect(await wrapper.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeGreaterThan(100);
+    await wrapper.evaluate((e) => { e.scrollLeft = e.scrollWidth; });
     const last = (await editor.locator("td").last().boundingBox())!;
     const x = last.x + last.width - 2, y = last.y + last.height / 2;
     await page.mouse.move(x - 20, y);
     await page.mouse.move(x, y, { steps: 5 });
     await expect(editor).toHaveClass(/resize-cursor/);
+    await page.mouse.down();
+    await page.mouse.move(x - 100, y, { steps: 5 });
+    await page.mouse.up();
+    // The drag result sticks: nothing rescales the columns afterwards.
+    await page.waitForTimeout(300);
+    const widths = await editor.locator("col").evaluateAll((cols) => cols.map((c) => parseInt((c as HTMLElement).style.width)));
+    expect(widths[0]).toBe(900);
+    expect(widths[1]).toBeGreaterThan(780);
+    expect(widths[1]).toBeLessThan(820);
   } finally {
     await page.request.delete(`/api/v1/memos/${memo.id}`);
     await page.request.delete(`/api/v1/memos/${memo.id}?permanent=1`);
