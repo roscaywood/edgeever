@@ -3257,6 +3257,7 @@ export const es = {
       "landscape": "Horizontal",
       "scale": "Escala",
       "fitOnePage": "Ajustar a 1 página",
+      "margins": "Márgenes",
       "close": "Cerrar",
       "error": "No se pudo generar la vista previa de impresión",
       "popupBlocked": "El navegador bloqueó la ventana de vista previa de impresión. Permite las ventanas emergentes para EdgeEver e inténtalo de nuevo."

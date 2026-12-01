@@ -3051,6 +3051,7 @@ export const enUS = {
       landscape: "Landscape",
       scale: "Scale",
       fitOnePage: "Fit to 1 page",
+      margins: "Margins",
       close: "Close",
       error: "Could not generate the print preview",
       popupBlocked: "The browser blocked the print preview window. Allow pop-ups for EdgeEver and try again.",

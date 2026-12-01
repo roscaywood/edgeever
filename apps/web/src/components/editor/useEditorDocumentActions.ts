@@ -140,6 +140,7 @@ export const useEditorDocumentActions = ({
           landscape: t("editor.pdfExport.landscape", { defaultValue: "Landscape" }),
           scale: t("editor.pdfExport.scale", { defaultValue: "Scale" }),
           fitOnePage: t("editor.pdfExport.fitOnePage", { defaultValue: "Fit to 1 page" }),
+          margins: t("editor.pdfExport.margins", { defaultValue: "Margins" }),
           ready: t("editor.pdfExport.ready"),
         },
       },

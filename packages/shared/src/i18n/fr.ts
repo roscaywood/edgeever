@@ -3257,6 +3257,7 @@ export const fr = {
       landscape: "Paysage",
       scale: "Échelle",
       fitOnePage: "Ajuster sur 1 page",
+      margins: "Marges",
       close: "Fermer",
       error: "Impossible de générer l'aperçu avant impression",
       popupBlocked: "Le navigateur a bloqué la fenêtre d'aperçu avant impression. Autorisez les pop-ups pour EdgeEver et réessayez."

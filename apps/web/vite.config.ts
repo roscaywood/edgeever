@@ -94,6 +94,26 @@ const TARGET_VENDOR_CHUNK_BYTES = 450 * 1024;
 const releaseTimestamp = resolveReleaseTimestamp(process.env.EDGE_EVER_RELEASED_AT) || readLatestReleaseCommitTimestamp();
 const deploymentMetadata = resolveDeploymentBuildMetadata(process.env);
 const isDesktopBuild = process.env.EDGE_EVER_DESKTOP_BUILD === "1";
+// Test only (EDGEEVER_PREVIEW_CLEAN_URLS=1): `vite preview` redirects
+// /mobile-edit.html to /mobile-edit like Cloudflare does in production.
+const previewCleanUrls: Plugin = {
+  name: "edgeever-preview-clean-urls",
+  configurePreviewServer(server) {
+    if (process.env.EDGEEVER_PREVIEW_CLEAN_URLS !== "1") return;
+    server.middlewares.use((request, response, next) => {
+      const [path, query] = (request.url ?? "").split("?");
+      if (path === "/mobile-edit.html") {
+        response.statusCode = 307;
+        response.setHeader("Location", `/mobile-edit${query ? `?${query}` : ""}`);
+        response.end();
+        return;
+      }
+      if (path === "/mobile-edit") request.url = `/mobile-edit.html${query ? `?${query}` : ""}`;
+      next();
+    });
+  },
+};
+
 const developmentServiceWorkerReset: Plugin = {
   name: "edgeever-development-service-worker-reset",
   apply: "serve",
@@ -146,6 +166,7 @@ export default defineConfig({
     __EDGEEVER_DESKTOP_BUILD__: JSON.stringify(isDesktopBuild),
   },
   plugins: [
+    previewCleanUrls,
     automaticPosterThumbnails(),
     tailwindcss(),
     localDevelopmentAuth(),
@@ -207,10 +228,24 @@ export default defineConfig({
             options: {
               cacheName: "edgeever-app-shell",
               networkTimeoutSeconds: 5,
-              matchOptions: { ignoreVary: true },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
+              // Same page for any query (e.g. /?mobileEditorReturn=<id>), so an
+              // offline start at an address never visited online still opens.
+              matchOptions: { ignoreVary: true, ignoreSearch: true },
+              plugins: [{
+                // Cloudflare redirects /mobile-edit.html to /mobile-edit. Safari
+                // will not show a cached page that came from a redirect, so
+                // offline it says "cannot load". Store the final page instead,
+                // and never store the bare redirect.
+                cacheWillUpdate: async ({ response }) => {
+                  if (response.type === "opaqueredirect" || (response.status !== 200 && response.status !== 0)) return null;
+                  if (!response.redirected) return response;
+                  return new Response(await response.blob(), {
+                    status: response.status,
+                    statusText: response.statusText,
+                    headers: response.headers,
+                  });
+                },
+              }],
             },
           },
           {

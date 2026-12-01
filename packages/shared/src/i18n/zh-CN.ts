@@ -3068,6 +3068,7 @@ export const zhCN = {
       landscape: "横向",
       scale: "缩放",
       fitOnePage: "缩放至一页",
+      margins: "页边距",
       close: "关闭",
       error: "打印预览生成失败",
       popupBlocked: "浏览器阻止了打印预览窗口，请允许 EdgeEver 打开弹出式窗口后重试。",

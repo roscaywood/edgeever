@@ -3257,6 +3257,7 @@ export const de = {
       "landscape": "Querformat",
       "scale": "Skalierung",
       "fitOnePage": "Auf 1 Seite anpassen",
+      "margins": "Ränder",
       "close": "Schließen",
       "error": "Druckvorschau konnte nicht generiert werden",
       "popupBlocked": "Der Browser hat das Druckvorschaufenster blockiert. Erlauben Sie Pop-ups für EdgeEver und versuchen Sie es erneut."

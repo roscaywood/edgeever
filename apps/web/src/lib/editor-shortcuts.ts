@@ -1,5 +1,5 @@
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { wrapInList } from "@tiptap/pm/schema-list";
+import { liftListItem, sinkListItem, wrapInList } from "@tiptap/pm/schema-list";
 
 const TAB_DELEGATED_NODE_TYPES = new Set([
   "listItem",
@@ -32,6 +32,55 @@ const selectedTextBlockStarts = (state: EditorState) => {
   });
 
   return starts;
+};
+
+const LIST_ITEM_TYPES = new Set(["listItem", "taskItem"]);
+const TABLE_CELL_TYPES = new Set(["tableCell", "tableHeader"]);
+
+// Caret at the very end of the cell's last block: Tab goes to the next cell.
+const isCaretAtCellEnd = (state: EditorState, cellDepth: number) => {
+  const { selection, selection: { $from } } = state;
+  if (!selection.empty || $from.parentOffset !== $from.parent.content.size) return false;
+  for (let depth = cellDepth; depth < $from.depth; depth += 1) {
+    if ($from.index(depth) !== $from.node(depth).childCount - 1) return false;
+  }
+  return true;
+};
+
+/**
+ * Tab / Shift-Tab on a list item inside a table cell indents / outdents it,
+ * because the table keymap would otherwise move to the next cell. Returns
+ * false (so the table moves between cells) when the item cannot be moved:
+ * the first item of a list cannot be indented, and a top-level item is not
+ * outdented out of its list. Tab at the end of the cell's last bullet also
+ * moves to the next cell.
+ */
+export const applyListTabInTable = (
+  state: EditorState,
+  dispatch: ((transaction: Transaction) => void) | undefined,
+  shiftKey = false,
+) => {
+  const { $from } = state.selection;
+  let itemDepth = -1;
+  let cellDepth = -1;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const name = $from.node(depth).type.name;
+    if (itemDepth < 0 && LIST_ITEM_TYPES.has(name)) itemDepth = depth;
+    if (TABLE_CELL_TYPES.has(name)) {
+      cellDepth = depth;
+      break;
+    }
+  }
+  // The list item must sit inside the cell, not the table inside a list.
+  if (cellDepth < 0 || itemDepth < 0) return false;
+  if (!shiftKey && isCaretAtCellEnd(state, cellDepth)) return false;
+  const itemType = $from.node(itemDepth).type;
+  if (shiftKey) {
+    // Only outdent nested items: list > item > list > item.
+    if (!LIST_ITEM_TYPES.has($from.node(itemDepth - 2)?.type.name ?? "")) return false;
+    return liftListItem(itemType)(state, dispatch);
+  }
+  return sinkListItem(itemType)(state, dispatch);
 };
 
 /**

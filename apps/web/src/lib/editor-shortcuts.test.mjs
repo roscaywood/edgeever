@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { Schema } from "@tiptap/pm/model";
+import { getSchema } from "@tiptap/core";
+import { createEdgeEverDocumentExtensions } from "@edgeever/shared";
+import { createEdgeEverMathematics } from "@edgeever/shared/mathematics";
 import {
   applyHeadingLevelShortcut,
+  applyListTabInTable,
   applyPlainTextTab,
   getAiSlashCommandStart,
   headingShortcutLevelFromEvent,
@@ -390,5 +394,55 @@ describe("heading level shortcuts", () => {
     expect(codeOnly.state.doc.child(0).type.name).toBe("codeBlock");
     expect(listResult.handled).toBe(false);
     expect(listResult.state.doc.child(0).child(0).child(0).type.name).toBe("paragraph");
+  });
+});
+
+describe("list Tab inside table cells", () => {
+  const tableSchema = getSchema(createEdgeEverDocumentExtensions({ mathematics: createEdgeEverMathematics() }));
+  const json = {
+    type: "doc",
+    content: [{ type: "table", content: [{ type: "tableRow", content: [
+      { type: "tableCell", content: [{ type: "bulletList", content: [
+        { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "one" }] }] },
+        { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "two" }] }] },
+      ] }] },
+      { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] },
+    ] }] }],
+  };
+  const stateAt = (doc, text) => {
+    let pos = -1;
+    doc.descendants((node, p) => { if (pos < 0 && node.isText && node.text === text) pos = p + 1; });
+    return EditorState.create({ doc, selection: TextSelection.create(doc, pos) });
+  };
+  const run = (state, shift) => {
+    let next = state;
+    const handled = applyListTabInTable(state, (tr) => { next = state.apply(tr); }, shift);
+    return { handled, next };
+  };
+  const doc = tableSchema.nodeFromJSON(json);
+
+  test("Tab indents the second bullet, Shift-Tab outdents it", () => {
+    const { handled, next } = run(stateAt(doc, "two"), false);
+    expect(handled).toBe(true);
+    const list = next.doc.firstChild.firstChild.firstChild.firstChild;
+    expect(list.childCount).toBe(1);
+    expect(list.firstChild.lastChild.type.name).toBe("bulletList");
+    const back = run(stateAt(next.doc, "two"), true);
+    expect(back.handled).toBe(true);
+    expect(back.next.doc.eq(doc)).toBe(true);
+  });
+
+  test("Tab at the end of the cell's last bullet goes to the next cell", () => {
+    const atEnd = stateAt(doc, "two");
+    const end = atEnd.selection.from + "two".length - 1;
+    const state = atEnd.apply(atEnd.tr.setSelection(TextSelection.create(doc, end)));
+    expect(run(state, false).handled).toBe(false);
+    expect(run(state, true).handled).toBe(false);
+  });
+
+  test("falls back to cell navigation when the bullet cannot move", () => {
+    expect(run(stateAt(doc, "one"), false).handled).toBe(false);
+    expect(run(stateAt(doc, "one"), true).handled).toBe(false);
+    expect(run(stateAt(doc, "x"), false).handled).toBe(false);
   });
 });

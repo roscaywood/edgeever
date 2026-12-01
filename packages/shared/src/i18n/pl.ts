@@ -3058,6 +3058,7 @@ export const pl = {
       landscape: "Pozioma",
       scale: "Skala",
       fitOnePage: "Dopasuj do 1 strony",
+      margins: "Marginesy",
       close: "Zamknij",
       error: "Nie udało się wygenerować podglądu wydruku",
       popupBlocked: "Przeglądarka zablokowała okno podglądu wydruku. Zezwól EdgeEver na wyskakujące okna i spróbuj ponownie.",

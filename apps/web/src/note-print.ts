@@ -39,6 +39,8 @@ const orientationSelect = document.getElementById("print-orientation") as HTMLSe
 const scaleSelect = document.getElementById("print-scale") as HTMLSelectElement | null;
 const ORIENTATION_STORAGE_KEY = "edgeever:note-print:orientation";
 const SCALE_STORAGE_KEY = "edgeever:note-print:scale";
+const marginsSelect = document.getElementById("print-margins") as HTMLSelectElement | null;
+const MARGINS_STORAGE_KEY = "edgeever:note-print:margins";
 /** Scales tried, largest first, when "Fit to 1 page" is selected. */
 const FIT_SCALES = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.45, 0.4];
 const INCLUDE_TITLE_STORAGE_KEY = "edgeever:note-print:include-title";
@@ -98,6 +100,7 @@ const restoreSelect = (select: HTMLSelectElement | null, key: string) => {
 };
 restoreSelect(orientationSelect, ORIENTATION_STORAGE_KEY);
 restoreSelect(scaleSelect, SCALE_STORAGE_KEY);
+restoreSelect(marginsSelect, MARGINS_STORAGE_KEY);
 
 /** Overrides the footer counter from note-print.css when page numbers are off. */
 const NO_PAGE_NUMBERS_CSS = "@page { @bottom-center { content: none; } }";
@@ -110,6 +113,7 @@ const setActionsDisabled = (disabled: boolean) => {
   if (pageNumbersInput) pageNumbersInput.disabled = disabled;
   if (orientationSelect) orientationSelect.disabled = disabled;
   if (scaleSelect) scaleSelect.disabled = disabled;
+  if (marginsSelect) marginsSelect.disabled = disabled;
 };
 const preview = document.getElementById("print-preview");
 const token = new URLSearchParams(window.location.search).get("token");
@@ -262,8 +266,8 @@ const pxValue = (value: string | undefined, fallback: number) => {
  * Print-only CSS for paper orientation and content scale. paged.js ignores CSS `zoom`,
  * so scale the font-size variables the print styles are built on instead.
  */
-const layoutCss = (landscape: boolean, scale: number, appearance: NotePrintPayload["appearance"]) => {
-  const rules: string[] = [];
+const layoutCss = (landscape: boolean, scale: number, appearance: NotePrintPayload["appearance"], marginInches: number) => {
+  const rules: string[] = [`@page { margin: ${marginInches}in; }`];
   if (landscape) rules.push("@page { size: A4 landscape; }");
   if (scale !== 1) {
     const body = pxValue(appearance.cssVariables["--editor-body-font-size"], 16) * scale;
@@ -327,6 +331,7 @@ const renderPreview = async (payload: NotePrintPayload) => {
   setText(document.getElementById("print-orientation-landscape"), payload.labels.landscape ?? "Landscape");
   setText(document.getElementById("print-scale-label"), payload.labels.scale ?? "Scale");
   setText(document.getElementById("print-scale-fit"), payload.labels.fitOnePage ?? "Fit to 1 page");
+  setText(document.getElementById("print-margins-label"), payload.labels.margins ?? "Margins");
   const showPageNumbers = pageNumbersInput?.checked ?? true;
   document.documentElement.dataset.pageNumbers = showPageNumbers ? "on" : "off";
   setActionsDisabled(true);
@@ -349,9 +354,10 @@ const renderPreview = async (payload: NotePrintPayload) => {
   document.documentElement.dataset.printOrientation = landscape ? "landscape" : "portrait";
   const scaleChoice = scaleSelect?.value ?? "1";
   const scales = scaleChoice === "fit" ? FIT_SCALES : [Number.parseFloat(scaleChoice) || 1];
+  const marginInches = Number.parseFloat(marginsSelect?.value ?? "0.5") || 0.5;
 
   for (const scale of scales) {
-    await renderPages(preview, source, `${baseCss}\n${layoutCss(landscape, scale, payload.appearance)}`);
+    await renderPages(preview, source, `${baseCss}\n${layoutCss(landscape, scale, payload.appearance, marginInches)}`);
     if (scaleChoice !== "fit" || preview.querySelectorAll(".pagedjs_page").length <= 1) break;
   }
 
@@ -404,6 +410,10 @@ orientationSelect?.addEventListener("change", () => {
 });
 scaleSelect?.addEventListener("change", () => {
   writeChoice(SCALE_STORAGE_KEY, scaleSelect.value);
+  rerenderPreview();
+});
+marginsSelect?.addEventListener("change", () => {
+  writeChoice(MARGINS_STORAGE_KEY, marginsSelect.value);
   rerenderPreview();
 });
 printButton?.addEventListener("click", () => {

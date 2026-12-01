@@ -28,6 +28,7 @@ export type NotePrintLabels = {
   landscape?: string;
   scale?: string;
   fitOnePage?: string;
+  margins?: string;
   ready: string;
 };
 

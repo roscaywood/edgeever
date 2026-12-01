@@ -2762,6 +2762,15 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   --mobile-table-column-width: 25cqi;
 }
 
+/* Every column has a saved width (the table gets an inline pixel width):
+   the border and background hug the table instead of spanning the page. */
+.ProseMirror .tableWrapper:has(> table[style^="width"]),
+.markdown-content .tableWrapper:has(> table[style^="width"]) {
+  /* A size container has no content width, so fit-content would be 0. */
+  container-type: normal;
+  width: fit-content;
+}
+
 /* For tables with 5+ columns on narrow viewports, expand width and scroll inside tableWrapper */
 .ProseMirror table:has(> colgroup > col:first-child:nth-last-child(n+5)),
 .markdown-content table:has(> colgroup > col:first-child:nth-last-child(n+5)) {

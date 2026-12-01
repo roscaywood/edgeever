@@ -3058,6 +3058,7 @@ export const ja = {
       landscape: "横",
       scale: "拡大縮小",
       fitOnePage: "1ページに収める",
+      margins: "余白",
       close: "閉じる",
       error: "印刷プレビューを生成できませんでした",
       popupBlocked: "ブラウザが印刷プレビューウィンドウをブロックしました。EdgeEver のポップアップを許可して再試行してください。",

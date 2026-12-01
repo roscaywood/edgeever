@@ -11,7 +11,8 @@ import { chromium, devices } from "@playwright/test";
 
 const HOST = "edgeever.test";
 const APP = `http://${HOST}:4173`;
-const env = { ...process.env, __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: HOST };
+// Clean URLs: /mobile-edit.html redirects like on Cloudflare (Safari/Chrome refuse cached redirects offline).
+const env = { ...process.env, __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: HOST, EDGEEVER_PREVIEW_CLEAN_URLS: "1" };
 const servers = [
   spawn("bun", ["run", "dev"], { env, stdio: "ignore", detached: true }),
   spawn("bun", ["run", "preview:web"], { env, stdio: "ignore", detached: true }),

@@ -3068,6 +3068,7 @@ export const zhTW = {
       landscape: "橫向",
       scale: "縮放",
       fitOnePage: "縮放至一頁",
+      margins: "頁邊距",
       close: "關閉",
       error: "列印預覽生成失敗",
       popupBlocked: "瀏覽器阻止了列印預覽視窗，請允許 EdgeEver 開啟彈出式視窗後重試。",

@@ -211,6 +211,7 @@ import { ThemeBlock } from "./ThemeBlock";
 import { EditorPhonePreview, PhonePreviewGlyph } from "./EditorPhonePreview";
 import {
   applyHeadingLevelShortcut,
+  applyListTabInTable,
   applyPlainTextTab,
   getAiSlashCommandStart,
   headingShortcutLevelFromEvent,
@@ -1387,6 +1388,11 @@ const RichEditorPane = ({
         const { selection } = view.state;
         const currentNode = selection.$from.parent;
         if (event.key === "Backspace" && preserveEmptyListIndentOnBackspace(view.state, view.dispatch)) {
+          event.preventDefault();
+          return true;
+        }
+
+        if (event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey && applyListTabInTable(view.state, view.dispatch, event.shiftKey)) {
           event.preventDefault();
           return true;
         }
