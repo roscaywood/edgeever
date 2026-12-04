@@ -57,6 +57,8 @@ import { isLocalMemoId, listLocalTags } from "@/lib/local-mirror";
 import { isBrowserOffline } from "@/lib/network-status";
 import { createLocalEditSession } from "@/components/editor/editor-pane-helpers";
 
+const MOBILE_EDITOR_LOCAL_FALLBACK_MS = 3_000;
+
 const ProtectedExternalImage = Image.extend({
   addPasteRules() {
     return [createMarkdownImagePasteRule(this.type)];
@@ -823,22 +825,31 @@ export const MobileStandaloneTiptapEditor = ({
 
     void (async () => {
       try {
-        const [data, sessionData] = await Promise.all([
+        const loadLocalCopy = async () => {
+          const localMemo = await localDb.memos.filter((candidate) => candidate.id === memoId).first();
+          if (!localMemo) return null;
+          // Queued edits need the account scope so they follow the note's id after its create syncs.
+          localScopeRef.current = localMemo.scope;
+          const { scope: _scope, ...memo } = localMemo;
+          return [{ memo }, { editSession: createLocalEditSession(memo) }] as const;
+        };
+        const remote = Promise.all([
           requestMobileEditorJson<MobileEditorMemoResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}`),
           requestMobileEditorJson<{ editSession: MemoEditSession }>(`/api/v1/memos/${encodeURIComponent(memoId)}/edit-sessions`, {
             method: "POST",
             body: JSON.stringify({}),
           }),
-        ]).catch(async (requestError: unknown) => {
-          // Offline: edit the copy saved on this device; saves queue and sync later.
-          const localMemo = shouldQueueMemoSaveError(requestError) || isLocalMemoId(memoId)
-            ? await localDb.memos.filter((candidate) => candidate.id === memoId).first()
-            : undefined;
-          if (!localMemo) throw requestError;
-          // Queued edits need the account scope so they follow the note's id after its create syncs.
-          localScopeRef.current = localMemo.scope;
-          const { scope: _scope, ...memo } = localMemo;
-          return [{ memo }, { editSession: createLocalEditSession(memo) }] as const;
+        ]);
+        remote.catch(() => undefined);
+        // Weak signal: requests can hang for minutes while the device still says online.
+        // Edit the copy saved on this device instead; saves queue and sync later.
+        const slowFallback = new Promise<void>((resolve) => window.setTimeout(resolve, MOBILE_EDITOR_LOCAL_FALLBACK_MS))
+          .then(async () => (await loadLocalCopy()) ?? remote);
+        const [data, sessionData] = await Promise.race([remote, slowFallback]).catch(async (requestError: unknown) => {
+          // Any failure (offline, timeout, captive portal page): use the local copy if there is one.
+          const local = await loadLocalCopy();
+          if (!local) throw requestError;
+          return local;
         });
         if (cancelled) {
           return;

@@ -63,3 +63,4 @@ apps/mobile/ios/
 
 # graphify code map (local, regenerate with: graphify update .)
 graphify-out/
+.tmp-ee/

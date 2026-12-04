@@ -640,7 +640,8 @@ export const shouldQueueMemoSaveError = (error: unknown) => {
     return error.status === 408 || error.status === 429 || error.status >= 500;
   }
 
-  return error instanceof TypeError;
+  // TypeError = network failure; SyntaxError = a non-JSON page (Wi-Fi login portal), not our server.
+  return error instanceof TypeError || error instanceof SyntaxError;
 };
 
 const rewriteResourceValue = (value: unknown, placeholder: string, url: string): unknown => {
