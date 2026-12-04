@@ -1,4 +1,4 @@
-import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { liftListItem, sinkListItem, wrapInList } from "@tiptap/pm/schema-list";
 
 const TAB_DELEGATED_NODE_TYPES = new Set([
@@ -183,9 +183,22 @@ export const preserveEmptyListIndentOnBackspace = (
   const itemIndex = selection.$from.index(listDepth);
   const currentItem = selection.$from.node(listItemDepth);
   const list = selection.$from.node(listDepth);
+  if (itemIndex === 0) {
+    // Deleting an empty first nested item must not lift it: lifting re-parents its siblings and they outdent on the next Backspace.
+    const parentName = listDepth > 1 ? selection.$from.node(listDepth - 1).type.name : "";
+    if (list.childCount < 2 || currentItem.childCount !== 1 || (parentName !== "listItem" && parentName !== "taskItem")) {
+      return false;
+    }
+    if (dispatch) {
+      const itemStart = selection.$from.before(listItemDepth);
+      const transaction = state.tr.delete(itemStart, itemStart + currentItem.nodeSize);
+      transaction.setSelection(Selection.near(transaction.doc.resolve(itemStart), -1));
+      dispatch(transaction.scrollIntoView());
+    }
+    return true;
+  }
   if (
-    itemIndex === 0
-    || currentItem.childCount !== 1
+    currentItem.childCount !== 1
     || currentItem.firstChild !== selection.$from.parent
   ) {
     return false;

@@ -96,6 +96,24 @@ describe("editor shortcut actions", () => {
     expect(applyPlainTextTab(state, () => {}, false)).toBe(false);
   });
 
+  test("deletes an empty first nested item without outdenting its siblings", () => {
+    const item = (text, children = []) => schema.node("listItem", null, [
+      schema.node("paragraph", null, text ? schema.text(text) : null),
+      ...children,
+    ]);
+    const nested = (...items) => schema.node("bulletList", null, items);
+    const doc = schema.node("doc", null, [nested(item("A", [nested(item(""), item("C"), item("D"))]))]);
+    // Pos 8 = inside the empty first nested paragraph; pos 4 = end of "A".
+    const result = runListBackspace(EditorState.create({ doc, selection: TextSelection.create(doc, 8) }));
+
+    expect(result.handled).toBe(true);
+    expect(result.state.doc.eq(schema.node("doc", null, [nested(item("A", [nested(item("C"), item("D"))]))]))).toBe(true);
+    expect(result.state.selection.from).toBe(4);
+
+    const onlyChild = schema.node("doc", null, [nested(item("A", [nested(item(""))]))]);
+    expect(runListBackspace(EditorState.create({ doc: onlyChild, selection: TextSelection.create(onlyChild, 8) })).handled).toBe(false);
+  });
+
   test("removes an empty sibling list marker while preserving nested indentation", () => {
     const doc = schema.node("doc", null, [
       schema.node("bulletList", null, [
